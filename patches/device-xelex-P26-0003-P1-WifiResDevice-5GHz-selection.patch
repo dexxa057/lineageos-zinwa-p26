@@ -1,0 +1,91 @@
+From f407d01babe54b9bbfab67f3dbf20f6fc74e4b69 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 11:58:00 +0000
+Subject: [PATCH] P26: overlay: Enable target BSSID selection in WifiResDevice
+
+Enable config_wifiNetworkSelectionSetTargetBssid so Android's
+ThroughputScorer passes the best-scoring candidate BSSID to
+wpa_supplicant, allowing dynamic selection between 5 GHz (802.11ac) and
+2.4 GHz (802.11n) while preserving AOSP's default -77/-80 dBm 5 GHz RSSI
+handoff thresholds.
+
+Base-Commit: 44cd0823817a1dd95a0a97f4ed425e49f346de9e
+---
+ device.mk                                           |  3 ++-
+ resource-overlay/WifiResDevice/Android.bp           | 10 ++++++++++
+ resource-overlay/WifiResDevice/AndroidManifest.xml  | 13 +++++++++++++
+ .../WifiResDevice/res/values/config.xml             | 11 +++++++++++
+ 4 files changed, 36 insertions(+), 1 deletion(-)
+ create mode 100644 resource-overlay/WifiResDevice/Android.bp
+ create mode 100644 resource-overlay/WifiResDevice/AndroidManifest.xml
+ create mode 100644 resource-overlay/WifiResDevice/res/values/config.xml
+
+diff --git a/device.mk b/device.mk
+index 88dd4fb..dc72c27 100644
+--- a/device.mk
++++ b/device.mk
+@@ -20,7 +20,8 @@ PRODUCT_PACKAGES += \
+     FrameworksResDevice \
+     LineageSDKResDevice \
+     SettingsResDevice \
+-    SystemUIOverlayTarget
++    SystemUIOverlayTarget \
++    WifiResDevice
+ 
+ # Soong namespaces
+ PRODUCT_SOONG_NAMESPACES += \
+diff --git a/resource-overlay/WifiResDevice/Android.bp b/resource-overlay/WifiResDevice/Android.bp
+new file mode 100644
+index 0000000..c6853e6
+--- /dev/null
++++ b/resource-overlay/WifiResDevice/Android.bp
+@@ -0,0 +1,10 @@
++//
++// SPDX-FileCopyrightText: The LineageOS Project
++// SPDX-License-Identifier: Apache-2.0
++//
++
++runtime_resource_overlay {
++    name: "WifiResDevice",
++    sdk_version: "current",
++    vendor: true,
++}
+diff --git a/resource-overlay/WifiResDevice/AndroidManifest.xml b/resource-overlay/WifiResDevice/AndroidManifest.xml
+new file mode 100644
+index 0000000..7699863
+--- /dev/null
++++ b/resource-overlay/WifiResDevice/AndroidManifest.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++          package="com.android.wifi.resources.overlay.p26">
++    <application android:hasCode="false" />
++    <overlay android:targetPackage="com.android.wifi.resources"
++             android:targetName="WifiCustomization"
++             android:isStatic="true"
++             android:priority="600" />
++</manifest>
+diff --git a/resource-overlay/WifiResDevice/res/values/config.xml b/resource-overlay/WifiResDevice/res/values/config.xml
+new file mode 100644
+index 0000000..0a14d61
+--- /dev/null
++++ b/resource-overlay/WifiResDevice/res/values/config.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Pass WifiNetworkSelector target BSSID to wpa_supplicant so Android dynamically
++         selects the highest-throughput available band (5 GHz 802.11ac vs 2.4 GHz 802.11n)
++         while preserving AOSP default RSSI entry/exit safety thresholds (-77/-80 dBm). -->
++    <bool translatable="false" name="config_wifiNetworkSelectionSetTargetBssid">true</bool>
++</resources>
+-- 
+2.47.1
+

@@ -1,0 +1,31 @@
+From 1b285fc502ebfa5e00e45b8a7d22a33d789f5eb2 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 23:25:00 +0000
+Subject: [PATCH 1/2] P26: sepolicy: Label display synaptics_dsx wakeup sysfs
+ node
+
+system_suspend repeatedly logs SELinux avc denials reading
+/sys/devices/platform/soc/11e00000.i2c/i2c-0/0-0067/synaptics_dsx.0/wakeup
+(currently unlabeled as u:object_r:sysfs:s0) on every suspend cycle.
+Label this canonical sysfs path as u:object_r:sysfs_wakeup:s0.
+
+Note: 6-0020 (synaptics_dsx_kbd.0) does not expose a wakeup node on
+P26 hardware and is intentionally not added.
+
+Base-Commit: 44cd0823817a1dd95a0a97f4ed425e49f346de9e
+---
+ sepolicy/vendor/genfs_contexts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
+index ea9bdfe..9317aab 100644
+--- a/sepolicy/vendor/genfs_contexts
++++ b/sepolicy/vendor/genfs_contexts
+@@ -10,3 +10,4 @@ genfscon proc /tp_enable         u:object_r:proc_hodafone:s0
+ 
+ # Wakeup
+ genfscon sysfs /devices/platform/soc/11eb0000.i2c/i2c-2/2-0020/wakeup    u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/11e00000.i2c/i2c-0/0-0067/synaptics_dsx.0/wakeup    u:object_r:sysfs_wakeup:s0
+-- 
+2.47.1
+
