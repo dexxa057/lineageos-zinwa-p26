@@ -89,6 +89,6 @@ Attach the resulting `.tar.gz` bundle to a GitHub Issue along with steps to repr
 
 ## Source Code & GPLv2 Compliance
 
-All builds are compiled from the official LineageOS 24.0 open-source repositories with the exact patches provided in [`patches/`](patches/):
+All builds are compiled from the official LineageOS 24.0 open-source repositories with the exact patches provided in [`patches/`](patches/) (also submitted upstream to Official LineageOS Gerrit under [`topic:p26-fixes`](https://review.lineageos.org/q/topic:p26-fixes)):
 - Kernel base: [`LineageOS/android_kernel_xelex_mt6789`](https://github.com/LineageOS/android_kernel_xelex_mt6789) (`lineage-24.0`, base commit `d2ef5045bfc199f1b2326b859b4386c243c5533c`) + [`patches/kernel-xelex-mt6789-0001-p26-battery-charger-20261212.patch`](patches/kernel-xelex-mt6789-0001-p26-battery-charger-20261212.patch) (GPL-2.0)
 - Device trees: [`LineageOS/android_device_xelex_P26`](https://github.com/LineageOS/android_device_xelex_P26) (`44cd08238`) & [`LineageOS/android_device_xelex_mt6789-common`](https://github.com/LineageOS/android_device_xelex_mt6789-common) (`5d12ee1d4`) (Apache-2.0)
