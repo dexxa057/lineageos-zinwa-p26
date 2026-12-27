@@ -1,0 +1,52 @@
+From 1400842caee04abe27e1e9b1c36b5efd0ec10ee0 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 13:55:00 +0100
+Subject: [PATCH] P26: Import remaining 20261212 speaker PA firmware and
+ AudioParams
+
+P26's AudioParamOptions_vext.xml enables VIR_SCENE_CUSTOMIZATION_SUPPORT,
+which routes speaker playback through the "Default,Music,Speaker",
+"Default,Music", and "Default,Ring" scenes, while P26's dual OCA72390
+bottom speakers and Passport earpiece have dedicated 20261212 tuning in:
+- vendor/firmware/ocs72xxx_cf.bin (CPOVP 0x08, GAIN 0x0c, AGC3, battery
+  SOC monitor limiter)
+- vendor/etc/audio_param/PlaybackACF_AudioParam.xml (300 Hz 2nd-order HPF)
+- vendor/etc/audio_param/PlaybackDRC_AudioParam.xml (8-band DRC/limiter)
+- vendor/etc/audio_param/SpeechVol_AudioParam.xml (+4 dB RCV earpiece gain)
+- vendor/etc/audio_param/RingbackVol_AudioParam.xml (+4 dB ringback gain)
+
+Track these five blobs in P26 proprietary-files.txt instead of inheriting
+Q25 defaults from mt6789-common.
+
+Change-Id: I61484e3db5ba0618cd4894796ed91e1d6b96a879
+---
+ proprietary-files.txt | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index 69f0d7f..d947371 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -2,7 +2,11 @@
+ 
+ # Audio
+ vendor/etc/audio_param/AudioParamOptions_vext.xml
++vendor/etc/audio_param/PlaybackACF_AudioParam.xml
++vendor/etc/audio_param/PlaybackDRC_AudioParam.xml
+ vendor/etc/audio_param/PlaybackVolDigi_AudioParam.xml
++vendor/etc/audio_param/RingbackVol_AudioParam.xml
++vendor/etc/audio_param/SpeechVol_AudioParam.xml
+ vendor/etc/audio_device.xml
+ 
+ # Camera
+@@ -430,6 +434,7 @@ vendor/lib64/vendor.mediatek.hardware.power@1.1.so
+ vendor/lib64/vendor.mediatek.hardware.power@2.0.so
+ 
+ # Firmware
++vendor/firmware/ocs72xxx_cf.bin
+ vendor/firmware/passport_display.bin
+ vendor/firmware/passport_keyboard.bin
+ 
+-- 
+2.47.1
+

@@ -1,0 +1,57 @@
+From f18854eb200f0644c2ad2afc3c82414efc2ce33f Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 13:55:00 +0100
+Subject: [PATCH] mt6789-common: Move device-tuned AudioParams and PA firmware
+ out of common
+
+PlaybackACF, PlaybackDRC, RingbackVol, SpeechVol, and ocs72xxx_cf.bin
+differ between Q25 and P26 (20261212 speaker/earpiece calibration).
+Remove them from common proprietary-files.txt so P26's PRODUCT_COPY_FILES
+entries take effect cleanly without duplicate destination conflicts.
+
+Change-Id: Ie6d508ce20b8be8e156fa61982ebf2e38ab8ea6d
+---
+ proprietary-files.txt | 5 -----
+ 1 file changed, 5 deletions(-)
+
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index 4673478..f5dc54d 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -15,9 +15,7 @@ vendor/etc/audio_param/HpImpedance_AudioParam.xml
+ vendor/etc/audio_param/HpImpedance_ParamUnitDesc.xml
+ vendor/etc/audio_param/MicInfo_AudioParam.xml
+ vendor/etc/audio_param/MicInfo_ParamUnitDesc.xml
+-vendor/etc/audio_param/PlaybackACF_AudioParam.xml
+ vendor/etc/audio_param/PlaybackACF_ParamUnitDesc.xml
+-vendor/etc/audio_param/PlaybackDRC_AudioParam.xml
+ vendor/etc/audio_param/PlaybackDRC_ParamUnitDesc.xml
+ vendor/etc/audio_param/PlaybackHCF_AudioParam.xml
+ vendor/etc/audio_param/PlaybackHCF_ParamUnitDesc.xml
+@@ -44,7 +42,6 @@ vendor/etc/audio_param/Record_ParamTreeView.xml
+ vendor/etc/audio_param/Record_ParamUnitDesc.xml
+ vendor/etc/audio_param/RingbackVolUI_AudioParam.xml
+ vendor/etc/audio_param/RingbackVolUI_ParamUnitDesc.xml
+-vendor/etc/audio_param/RingbackVol_AudioParam.xml
+ vendor/etc/audio_param/RingbackVol_ParamUnitDesc.xml
+ vendor/etc/audio_param/SmartPa_AudioParam.xml
+ vendor/etc/audio_param/SmartPa_ParamUnitDesc.xml
+@@ -64,7 +61,6 @@ vendor/etc/audio_param/SpeechUI_AudioParam.xml
+ vendor/etc/audio_param/SpeechUI_ParamUnitDesc.xml
+ vendor/etc/audio_param/SpeechVolUI_AudioParam.xml
+ vendor/etc/audio_param/SpeechVolUI_ParamUnitDesc.xml
+-vendor/etc/audio_param/SpeechVol_AudioParam.xml
+ vendor/etc/audio_param/SpeechVol_ParamUnitDesc.xml
+ vendor/etc/audio_param/Speech_AudioParam.xml
+ vendor/etc/audio_param/Speech_ParamTreeView.xml
+@@ -326,7 +322,6 @@ vendor/firmware/mt6631_fm_v1_coeff.bin
+ vendor/firmware/mt6631_fm_v1_patch.bin
+ vendor/firmware/mt6635_fm_v1_coeff.bin
+ vendor/firmware/mt6635_fm_v1_patch.bin
+-vendor/firmware/ocs72xxx_cf.bin
+ vendor/firmware/remoteproc_scp
+ vendor/firmware/soc2_2_ram_bt_1d_1_hdr.bin
+ vendor/firmware/soc2_2_ram_bt_1e_1_hdr.bin
+-- 
+2.47.1
+

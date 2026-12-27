@@ -1,0 +1,470 @@
+From 760c69ec71410e65b506256f8dbf4956b2280270 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 13:55:00 +0100
+Subject: [PATCH] power: supply: Fix P26 USB-C Rp, USB-PD 9V, and PE5 PPS fast
+ charging
+
+Resolve six software bottlenecks and driver bugs limiting USB-C, USB-PD,
+and PPS direct charging on the Zinwa P26 (4.53V Li-HV cell, UPM6922 buck
+charger + UPM6722 2:1 switched-capacitor charge pump + UPM7610 TCPC)
+while preserving all hardware OVP/OCP and thermal protections:
+
+1. Type-C 5V/3A (Rp 1.5A/3.0A) adapters without BC1.2 D+/D- short:
+   upm6922 reports NONSTANDARD_CHARGER as POWER_SUPPLY_TYPE_USB +
+   POWER_SUPPLY_USB_TYPE_DCP, which caused is_typec_adapter() in
+   mtk_basic_charger.c to reject Type-C Rp detection and lock input
+   current to 500 mA (2.5W). Exclude only SDP and CDP data hosts so
+   Type-C Rp 1.5A/3.0A bricks negotiate 7.5W/15W properly.
+
+2. PE5 -> PD algorithm handoff:
+   do_algorithm() previously broke out of the algorithm loop when PE5
+   returned ALG_NOT_READY or ALG_DONE (e.g. above 80% SOC or after a
+   single PE5 stop), blocking fallback to USB-PD 9V. Continue to the
+   next algorithm unless PD negotiation is still ALG_TA_CHECKING.
+
+3. USB-PD 9V stability & VINDPM reporting:
+   - Parse enable-inductor-protect=<0> properly across DTBO overlays in
+     mtk_pd.c so the MT6375 reference 1.5A@9V clamp does not throttle
+     UPM6922 below 5V/3A power, and allow PD 9V to run under non-zero
+     thermal current limits enforced by pd_sc_set_charger().
+   - Implement get_mivr and get_mivr_state (REG0A_VINDPM_STAT) and
+     88% buck efficiency accounting in upm6922_charger.c so mtk_pd
+     detects 5V cable VINDPM sag and boosts cleanly to 9V.
+
+4. PE5 (UPM6722 2:1 PPS direct charge) startup & 4.53V OVP alignment:
+   - Set charger_configuration = <2> (DIVIDER_CHARGER) in &charger and
+     raise hupm6722 bat-ovp-alm / bat-ovp thresholds from Q25's
+     4510/4525 mV to 4600/4660 mV for P26's 4530 mV Li-HV cell.
+   - Guard PE5 pre-startup and swchg rcable estimation against UPM6922's
+     gauge-derived IBUS estimate when active screen load depresses net
+     battery current, syncing to UPM6722's 16-bit hardware ADC measurement
+     in PE50_ALGO_MEASURE_R.
+
+5. UPM6922 / UPM6722 driver bug fixes:
+   - Fix iprechg '<' typo in upm6922_set_prechg_current() that forced
+     960 mA precharge current instead of 180 mA below 3.0V.
+   - Fix UPM6922_REG_04 constant masking typo in upm6922_get_chargevolt()
+     and val1/val2 typo in upm6922_set_boost_current().
+   - Fix unbalanced mutex_unlock(&upm->adc_lock) and power_supply
+     refcount leaks in upm6922_get_adc() and upm6722_get_adc_data().
+
+Change-Id: I81dc6b917d1671dc66732ffcc84af95fee116ee1
+---
+ .../boot/dts/mediatek/q30_v1_factory.dts      |  12 +-
+ drivers/power/supply/mtk_basic_charger.c      |  11 +-
+ drivers/power/supply/mtk_pd.c                 |  21 +--
+ drivers/power/supply/mtk_pe5.c                |  26 +++-
+ drivers/power/supply/upm6722.c                |   3 +-
+ drivers/power/supply/upm6922_charger.c        | 121 +++++++++++++-----
+ 6 files changed, 141 insertions(+), 53 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/q30_v1_factory.dts b/arch/arm64/boot/dts/mediatek/q30_v1_factory.dts
+index b48de31..ee21e76 100644
+--- a/arch/arm64/boot/dts/mediatek/q30_v1_factory.dts
++++ b/arch/arm64/boot/dts/mediatek/q30_v1_factory.dts
+@@ -227,12 +227,18 @@
+ #include "mediatek/cust_mt6789_camera_v4l2.dtsi"
+ 
+ &pdc {
+-	pd_vbus_upper_bound = <12000000>;
++	pd_vbus_upper_bound = <9000000>;
++	pd_stop_battery_soc = <90>;
++	sc_input_current = <3000000>;
++	sc_charger_current = <3000000>;
++	vbat_threshold = <4380>;
++	enable-inductor-protect = <0>;
+ };
+ 
+ &charger {
+ 		charger = <&upm6922_chg>;
+ 		algorithm_name = "Basic";
++		charger_configuration = <2>;
+ 		disable_aicl;
+ 
+ 		/* common */
+@@ -621,7 +627,7 @@
+ 		upm6722,wdt-disable;
+ 		upm6722,vbus-errhi-disable;
+ 
+-		upm6722,bat-ovp-threshold = <4525>;			/* unit: 1mV */
++		upm6722,bat-ovp-threshold = <4660>;			/* unit: 1mV */
+ 		upm6722,bat-ocp-threshold = <8200>;			/* unit: 1mA */
+ 		upm6722,bus-ovp-threshold = <12000>;		/* unit: 1mV */
+ 		upm6722,bus-ocp-threshold = <5100>;			/* unit: 1mA */
+@@ -667,7 +673,7 @@
+ 		// upm6722,bus-ovp-alm-disable;
+ 		// upm6722,tdie-alm-disable;
+ 
+-		upm6722,bat-ovp-alm-threshold = <4510>;		/* unit: 1mV */
++		upm6722,bat-ovp-alm-threshold = <4600>;		/* unit: 1mV */
+ 		upm6722,bat-ocp-alm-threshold = <8000>;		/* unit: 1mA */
+ 		upm6722,bat-ucp-alm-threshold = <0>;		/* unit: 1mA */
+ 		upm6722,bus-ovp-alm-threshold = <11800>;	/* unit: 1mV */
+diff --git a/drivers/power/supply/mtk_basic_charger.c b/drivers/power/supply/mtk_basic_charger.c
+index 25bcfe1..4e0907b 100644
+--- a/drivers/power/supply/mtk_basic_charger.c
++++ b/drivers/power/supply/mtk_basic_charger.c
+@@ -88,7 +88,8 @@ static bool is_typec_adapter(struct mtk_charger *info)
+ 	rp = adapter_dev_get_property(info->pd_adapter, TYPEC_RP_LEVEL);
+ 	if (info->pd_type == MTK_PD_CONNECT_TYPEC_ONLY_SNK &&
+ 			rp != 500 &&
+-			info->chr_type != POWER_SUPPLY_TYPE_USB &&
++			!(info->chr_type == POWER_SUPPLY_TYPE_USB &&
++			  info->usb_type == POWER_SUPPLY_USB_TYPE_SDP) &&
+ 			info->chr_type != POWER_SUPPLY_TYPE_USB_CDP)
+ 		return true;
+ 
+@@ -430,11 +431,11 @@ static int do_algorithm(struct mtk_charger *info)
+ 				dev_name(&alg->dev),
+ 				chg_alg_state_to_str(ret));
+ 
+-			if (ret == ALG_INIT_FAIL || ret == ALG_TA_NOT_SUPPORT) {
+-				/* try next algorithm */
++			if (ret == ALG_INIT_FAIL || ret == ALG_TA_NOT_SUPPORT ||
++			    ret == ALG_DONE || ret == ALG_NOT_READY) {
++				/* try next algorithm (e.g. fall back from PE5 to PD) */
+ 				continue;
+-			} else if (ret == ALG_TA_CHECKING || ret == ALG_DONE ||
+-						ret == ALG_NOT_READY) {
++			} else if (ret == ALG_TA_CHECKING) {
+ 				/* wait checking , use basic first */
+ 				is_basic = true;
+ 				break;
+diff --git a/drivers/power/supply/mtk_pd.c b/drivers/power/supply/mtk_pd.c
+index 5a0ae33..d6f7e09 100644
+--- a/drivers/power/supply/mtk_pd.c
++++ b/drivers/power/supply/mtk_pd.c
+@@ -160,10 +160,11 @@ static int _pd_is_algo_ready(struct chg_alg_device *alg)
+ 		ret_value = pd_hal_is_pd_adapter_ready(alg);
+ 		if (ret_value == ALG_READY) {
+ 			uisoc = pd_hal_get_uisoc(alg);
+-			if (pd->input_current_limit1 != -1 ||
+-				pd->charging_current_limit1 != -1 ||
+-				pd->input_current_limit2 != -1 ||
+-				pd->charging_current_limit2 != -1 ||
++			if (pd->input_current_limit1 == 0 ||
++				pd->charging_current_limit1 == 0 ||
++				(alg->config == DUAL_CHARGERS_IN_SERIES &&
++				 (pd->input_current_limit2 == 0 ||
++				  pd->charging_current_limit2 == 0)) ||
+ 				uisoc >= pd->pd_stop_battery_soc ||
+ 				(uisoc == -1 && pd->ref_vbat > pd->vbat_threshold))
+ 				ret_value = ALG_NOT_READY;
+@@ -929,10 +930,11 @@ static int _pd_start_algo(struct chg_alg_device *alg)
+ 				pd->state = PD_TA_NOT_SUPPORT;
+ 			else if (ret_value == ALG_READY) {
+ 				uisoc = pd_hal_get_uisoc(alg);
+-				if (pd->input_current_limit1 != -1 ||
+-					pd->charging_current_limit1 != -1 ||
+-					pd->input_current_limit2 != -1 ||
+-					pd->charging_current_limit2 != -1 ||
++				if (pd->input_current_limit1 == 0 ||
++					pd->charging_current_limit1 == 0 ||
++					(alg->config == DUAL_CHARGERS_IN_SERIES &&
++					 (pd->input_current_limit2 == 0 ||
++					  pd->charging_current_limit2 == 0)) ||
+ 					uisoc >= pd->pd_stop_battery_soc ||
+ 					(uisoc == -1 && pd->ref_vbat > pd->vbat_threshold))
+ 					ret_value = ALG_NOT_READY;
+@@ -1281,7 +1283,8 @@ static void mtk_pd_parse_dt(struct mtk_pd *pd,
+ 	}
+ 
+ 	pd->enable_inductor_protect = false;
+-	if (of_property_read_u32(np, "enable-inductor-protect", &val) >= 0)
++	if (of_property_read_u32(np, "enable-inductor-protect", &val) >= 0 &&
++	    val != 0)
+ 		pd->enable_inductor_protect = true;
+ 
+ 	if (!pd->enable_inductor_protect)
+diff --git a/drivers/power/supply/mtk_pe5.c b/drivers/power/supply/mtk_pe5.c
+index 3c175aa..0c73e54 100644
+--- a/drivers/power/supply/mtk_pe5.c
++++ b/drivers/power/supply/mtk_pe5.c
+@@ -1256,9 +1256,14 @@ static inline int pe50_start(struct pe50_algo_info *info)
+ 	}
+ 	ita = precise_div(percent(vbus * ibus, 90), 2 * vbat);
+ 	if (ita < desc->idvchg_term) {
+-		PE50_ERR("estimated ita(%d) < idvchg_term(%d)\n", ita,
+-			desc->idvchg_term);
+-		return -EINVAL;
++		if (vbus < 4500) {
++			PE50_ERR("estimated ita(%d) < idvchg_term(%d), vbus=%d\n",
++				 ita, desc->idvchg_term, vbus);
++			return -EINVAL;
++		}
++		PE50_INFO("swchg ibus estimate low(%d), keep ss_init(%d)\n",
++			  ita, data->idvchg_ss_init);
++		goto start;
+ 	}
+ 	/* Update idvchg_ss_init */
+ 	if (ita >= auth_data->ita_min) {
+@@ -1408,8 +1413,17 @@ static int pe50_calculate_rcable_by_swchg(struct pe50_algo_info *info)
+ 	ibus2 -= (ibus_min + ibus_max);
+ 	ibus2 = precise_div(ibus2, PE50_MEASURE_R_AVG_TIMES);
+ 
+-	data->r_cable_by_swchg = precise_div(abs(vbus2 - vbus1) * 1000,
+-					     abs(ibus2 - ibus1));
++	if (abs(ibus2 - ibus1) < 50) {
++		data->r_cable_by_swchg =
++			info->desc->rcable_level[PE50_RCABLE_NORMAL];
++	} else {
++		data->r_cable_by_swchg = precise_div(abs(vbus2 - vbus1) * 1000,
++						     abs(ibus2 - ibus1));
++		if (data->r_cable_by_swchg >
++		    info->desc->rcable_level[PE50_RCABLE_BAD3])
++			data->r_cable_by_swchg =
++				info->desc->rcable_level[PE50_RCABLE_NORMAL];
++	}
+ 
+ 	pe50_hal_enable_charging(info->alg, CHG1, false);
+ 
+@@ -1882,6 +1896,8 @@ static int pe50_algo_cal_r_info_with_ta_cap(struct pe50_algo_info *info,
+ 	data->r_sw = precise_div(data->r_sw, PE50_MEASURE_R_AVG_TIMES);
+ 	data->r_cable = precise_div(data->r_cable,
+ 				    PE50_MEASURE_R_AVG_TIMES);
++	if (data->r_cable > 0)
++		data->r_cable_by_swchg = data->r_cable;
+ 	data->r_total = data->r_bat + data->r_sw + data->r_cable;
+ 	return 0;
+ stop:
+diff --git a/drivers/power/supply/upm6722.c b/drivers/power/supply/upm6722.c
+index dad6d0d..da988bd 100644
+--- a/drivers/power/supply/upm6722.c
++++ b/drivers/power/supply/upm6722.c
+@@ -1100,13 +1100,14 @@ static int upm6722_get_adc_data(struct upm6722 *upm, adc_channel_t channel,  int
+ 		}
+ 			
+ 		info = (struct mtk_charger *)power_supply_get_drvdata(psy);
++		power_supply_put(psy);
+ 		if (info == NULL) {
+ 			upm_err("get mtk_charger info fail!\n");
+ 			goto out;
+ 		}
+ 
+ 		sval_pmu = get_battery_current(info);
+-		if(sval_pmu < 0)
++		if (sval_pmu <= 0)
+ 			sval_pmu = 10;
+ 	}
+ 
+diff --git a/drivers/power/supply/upm6922_charger.c b/drivers/power/supply/upm6922_charger.c
+index ddd653f..2100ab0 100644
+--- a/drivers/power/supply/upm6922_charger.c
++++ b/drivers/power/supply/upm6922_charger.c
+@@ -370,7 +370,7 @@ static int upm6922_set_boost_current(struct upm6922 *upm, int ma)
+     }
+ 
+     ret = upm6922_update_bits(upm, UPM6922_REG_15, REG15_BOOST_LIM1_MASK,
+-                   val1 << REG15_BOOST_LIM1_SHIFT);
++                   val2 << REG15_BOOST_LIM1_SHIFT);
+     if (ret < 0) {
+         upm6922_err("write UPM6922_REG_02 fail, ret:%d\n", ret);
+     }
+@@ -419,7 +419,7 @@ static int upm6922_set_prechg_current(struct upm6922 *upm, int ma)
+ 
+     if (ma < REG03_IPRECHG_MIN) {
+         ma = REG03_IPRECHG_MIN;
+-    } else if (ma < REG03_IPRECHG_MAX) {
++    } else if (ma > REG03_IPRECHG_MAX) {
+         ma = REG03_IPRECHG_MAX;
+     }
+ 
+@@ -528,7 +528,7 @@ static int __maybe_unused upm6922_get_chargevolt(struct upm6922 *upm, int *mv)
+         return ret;
+     }
+ 
+-    cv = ((UPM6922_REG_04 & REG04_VREG_MASK) >> REG04_VREG_SHIFT) *
++    cv = ((val1 & REG04_VREG_MASK) >> REG04_VREG_SHIFT) *
+                 REG04_VREG_LSB + REG04_VREG_BASE;
+     cv += ((val2 & REG0D_VREG_FT_MASK) >> REG0D_VREG_FT_SHIFT) * REG0D_VREG_FT_LSB;
+ 
+@@ -2208,6 +2208,39 @@ static int upm6922_ops_kick_wdt(struct charger_device *chg_dev)
+     return upm6922_reset_watchdog_timer(upm);
+ }
+ 
++static int upm6922_get_input_volt_limit(struct upm6922 *upm, u32 *uv)
++{
++    u8 reg06 = 0, reg0d = 0;
++    int ret, base_mv;
++
++    ret = upm6922_read_byte(upm, UPM6922_REG_06, &reg06);
++    if (ret < 0)
++        return ret;
++    ret = upm6922_read_byte(upm, UPM6922_REG_0D, &reg0d);
++    if (ret < 0)
++        return ret;
++
++    switch ((reg0d & REG0D_VINDPM_OS_MASK) >> REG0D_VINDPM_OS_SHIFT) {
++    case REG0D_VINDPM_OS_5P9V:
++        base_mv = 5900;
++        break;
++    case REG0D_VINDPM_OS_7P5V:
++        base_mv = 7500;
++        break;
++    case REG0D_VINDPM_OS_10P5V:
++        base_mv = 10500;
++        break;
++    case REG0D_VINDPM_OS_3P9V:
++    default:
++        base_mv = 3900;
++        break;
++    }
++
++    *uv = (base_mv + ((reg06 & REG06_VINDPM_MASK) >> REG06_VINDPM_SHIFT) *
++           REG06_VINDPM_LSB) * 1000;
++    return 0;
++}
++
+ static int upm6922_ops_set_ivl(struct charger_device *chg_dev, u32 uv)
+ {
+     struct upm6922 *upm = dev_get_drvdata(&chg_dev->dev);
+@@ -2215,6 +2248,28 @@ static int upm6922_ops_set_ivl(struct charger_device *chg_dev, u32 uv)
+     return upm6922_set_input_volt_limit(upm, uv / 1000);
+ }
+ 
++static int upm6922_ops_get_ivl(struct charger_device *chg_dev, u32 *uv)
++{
++    struct upm6922 *upm = dev_get_drvdata(&chg_dev->dev);
++
++    return upm6922_get_input_volt_limit(upm, uv);
++}
++
++static int upm6922_ops_get_ivl_state(struct charger_device *chg_dev,
++                                     bool *in_loop)
++{
++    struct upm6922 *upm = dev_get_drvdata(&chg_dev->dev);
++    u8 reg0a = 0;
++    int ret;
++
++    ret = upm6922_read_byte(upm, UPM6922_REG_0A, &reg0a);
++    if (ret < 0)
++        return ret;
++
++    *in_loop = !!(reg0a & REG0A_VINDPM_STAT_MASK);
++    return 0;
++}
++
+ static int upm6922_ops_is_charging_done(struct charger_device *chg_dev, bool *done)
+ {
+     struct upm6922 *upm = dev_get_drvdata(&chg_dev->dev);
+@@ -2356,47 +2411,55 @@ static int upm6922_get_adc(struct charger_device *chgdev, enum adc_channel chan,
+ 		upm6922_err("%s:failed to get upm\n", __func__);
+ 		upm = g_upm;
+ 	}
+-	//upm6922_info("%s:carrot start chan=%d\n", __func__,chan);
+-	mutex_unlock(&upm->adc_lock);
+ 	switch (chan) {
+ 	case ADC_CHANNEL_VBUS:
+ 		adc_chan = ADC_CHAN_VBUS;
++		mutex_lock(&upm->adc_lock);
+ 		ret = iio_read_channel_processed(&upm->iio_adcs[adc_chan], min);
++		mutex_unlock(&upm->adc_lock);
+ 		if (ret < 0) {
+-			upm6922_err("failed to read adc adc_chan=%d\n",adc_chan);
++			upm6922_err("failed to read adc adc_chan=%d\n", adc_chan);
+ 			goto out;
+ 		}
+ 		temp = *min;
+-		*max = *min = (((R_CHARGER_1+R_CHARGER_2)*100*temp)/R_CHARGER_2)/100 *1000;
++		*max = *min = (((R_CHARGER_1 + R_CHARGER_2) * 100 * temp) / R_CHARGER_2) / 100 * 1000;
+ 		break;
+ 	case ADC_CHANNEL_VSYS:
+ 	case ADC_CHANNEL_VBAT:
+ 		adc_chan = ADC_CHAN_VBAT;
++		mutex_lock(&upm->adc_lock);
+ 		ret = iio_read_channel_processed(&upm->iio_adcs[adc_chan], min);
++		mutex_unlock(&upm->adc_lock);
+ 		if (ret < 0) {
+-			upm6922_err("failed to read adc adc_chan=%d\n",adc_chan);
++			upm6922_err("failed to read adc adc_chan=%d\n", adc_chan);
+ 			goto out;
+ 		}
+ 		temp = *min;
+-		*max = *min = temp *1000;
++		*max = *min = temp * 1000;
+ 		break;
+ 	case ADC_CHANNEL_IBUS:
+ 		adc_chan = ADC_CHAN_IBUS;
+-		upm6922_get_vbus(chgdev,&temp_vbus);
+-		temp_vbus = temp_vbus/1000;
+-		upm6922_get_vbat(chgdev,&temp_vbat);
+-		temp_vbat = temp_vbat/1000;
+-		ret = upm6922_get_ibat(chgdev,min);
++		ret = upm6922_get_vbus(chgdev, &temp_vbus);
++		if (ret < 0)
++			goto out;
++		temp_vbus = temp_vbus / 1000;
++		if (temp_vbus < 2500) {
++			*max = *min = 0;
++			goto out;
++		}
++		ret = upm6922_get_vbat(chgdev, &temp_vbat);
++		if (ret < 0)
++			goto out;
++		temp_vbat = temp_vbat / 1000;
++		ret = upm6922_get_ibat(chgdev, min);
+ 		if (ret < 0) {
+-			upm6922_err("failed to read adc chan=%d\n",chan);
++			upm6922_err("failed to read adc chan=%d\n", chan);
+ 			goto out;
+-		} else {
+-			temp = (temp_vbat * (*min/1000 + 500)) / temp_vbus;
+-			*max = *min = temp *1000;
+ 		}
++		temp = (temp_vbat * (*min / 1000 + 500)) / ((temp_vbus * 88) / 100);
++		*max = *min = temp * 1000;
+ 		break;
+ 	case ADC_CHANNEL_IBAT:
+-		{
+ 		adc_chan = ADC_CHAN_IBAT;
+ 		psy = power_supply_get_by_name("mtk-master-charger");
+ 		if (psy == NULL) {
+@@ -2404,29 +2467,25 @@ static int upm6922_get_adc(struct charger_device *chgdev, enum adc_channel chan,
+ 			ret = -1;
+ 			goto out;
+ 		}
+-			
+ 		info = (struct mtk_charger *)power_supply_get_drvdata(psy);
++		power_supply_put(psy);
+ 		if (info == NULL) {
+ 			upm6922_err("get mtk_charger info fail!\n");
+ 			ret = -1;
+-			goto out; 
++			goto out;
+ 		}
+ 		temp = get_battery_current(info) * 1000;
+-		if(temp < 0)
+-			temp = 10;
+-			
+-		*max = *min = temp;	
+-		}
++		if (temp <= 0)
++			temp = 10000;
++		*max = *min = temp;
+ 		break;
+ 	default:
+ 		ret = -ENOTSUPP;
+ 		break;
+ 	}
+-	
+-	//upm6922_info("%s:get adc %s max=%d,min=%d",__func__,upm6922_adc_name[adc_chan],*max, *min);
++
+ out:
+-	mutex_unlock(&upm->adc_lock);
+-	return ret;	
++	return ret;
+ }
+ 
+ static int upm6922_enable_chg_type_det(struct charger_device *chgdev, bool en)
+@@ -2459,6 +2518,8 @@ static struct charger_ops upm6922_chg_ops = {
+ 	.get_ibat_adc = upm6922_get_ibat,
+     .kick_wdt = upm6922_ops_kick_wdt,
+     .set_mivr = upm6922_ops_set_ivl,
++    .get_mivr = upm6922_ops_get_ivl,
++    .get_mivr_state = upm6922_ops_get_ivl_state,
+     .is_charging_done = upm6922_ops_is_charging_done,
+     .get_min_charging_current = upm6922_ops_get_min_ichg,
+ 
+-- 
+2.47.1
+

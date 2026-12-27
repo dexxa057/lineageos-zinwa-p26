@@ -1,0 +1,545 @@
+From 2ce7c76f98f0a3645bc2799dcf1fe5609c9480d7 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 13:55:00 +0100
+Subject: [PATCH] P26: Add 20261212 ocs72xxx_cf.bin and P26 AudioParam
+ calibrations
+
+---
+ P26-vendor.mk                                 |   5 +
+ .../audio_param/PlaybackACF_AudioParam.xml    | 121 +++++++++++
+ .../audio_param/PlaybackDRC_AudioParam.xml    | 197 ++++++++++++++++++
+ .../audio_param/RingbackVol_AudioParam.xml    |  30 +++
+ .../etc/audio_param/SpeechVol_AudioParam.xml  | 111 ++++++++++
+ proprietary/vendor/firmware/ocs72xxx_cf.bin   | Bin 0 -> 1028 bytes
+ 6 files changed, 464 insertions(+)
+ create mode 100644 proprietary/vendor/etc/audio_param/PlaybackACF_AudioParam.xml
+ create mode 100644 proprietary/vendor/etc/audio_param/PlaybackDRC_AudioParam.xml
+ create mode 100644 proprietary/vendor/etc/audio_param/RingbackVol_AudioParam.xml
+ create mode 100644 proprietary/vendor/etc/audio_param/SpeechVol_AudioParam.xml
+ create mode 100644 proprietary/vendor/firmware/ocs72xxx_cf.bin
+
+diff --git a/P26-vendor.mk b/P26-vendor.mk
+index 536f408..3310602 100644
+--- a/P26-vendor.mk
++++ b/P26-vendor.mk
+@@ -8,7 +8,11 @@ PRODUCT_SOONG_NAMESPACES += \
+ PRODUCT_COPY_FILES += \
+     vendor/xelex/P26/proprietary/vendor/etc/audio_device.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_device.xml \
+     vendor/xelex/P26/proprietary/vendor/etc/audio_param/AudioParamOptions_vext.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_param/AudioParamOptions_vext.xml \
++    vendor/xelex/P26/proprietary/vendor/etc/audio_param/PlaybackACF_AudioParam.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_param/PlaybackACF_AudioParam.xml \
++    vendor/xelex/P26/proprietary/vendor/etc/audio_param/PlaybackDRC_AudioParam.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_param/PlaybackDRC_AudioParam.xml \
+     vendor/xelex/P26/proprietary/vendor/etc/audio_param/PlaybackVolDigi_AudioParam.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_param/PlaybackVolDigi_AudioParam.xml \
++    vendor/xelex/P26/proprietary/vendor/etc/audio_param/RingbackVol_AudioParam.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_param/RingbackVol_AudioParam.xml \
++    vendor/xelex/P26/proprietary/vendor/etc/audio_param/SpeechVol_AudioParam.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_param/SpeechVol_AudioParam.xml \
+     vendor/xelex/P26/proprietary/vendor/etc/default_pd_calibration.bin:$(TARGET_COPY_OUT_VENDOR)/etc/default_pd_calibration.bin \
+     vendor/xelex/P26/proprietary/vendor/etc/init/camerahalserver.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/camerahalserver.rc \
+     vendor/xelex/P26/proprietary/vendor/etc/media_profiles_V1_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_V1_0.xml \
+@@ -16,6 +20,7 @@ PRODUCT_COPY_FILES += \
+     vendor/xelex/P26/proprietary/vendor/etc/thermal/thermal_policy_00.conf:$(TARGET_COPY_OUT_VENDOR)/etc/thermal/thermal_policy_00.conf \
+     vendor/xelex/P26/proprietary/vendor/etc/thermal/thermal_policy_02.conf:$(TARGET_COPY_OUT_VENDOR)/etc/thermal/thermal_policy_02.conf \
+     vendor/xelex/P26/proprietary/vendor/etc/thermal/thermal_policy_08.conf:$(TARGET_COPY_OUT_VENDOR)/etc/thermal/thermal_policy_08.conf \
++    vendor/xelex/P26/proprietary/vendor/firmware/ocs72xxx_cf.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/ocs72xxx_cf.bin \
+     vendor/xelex/P26/proprietary/vendor/firmware/passport_display.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/passport_display.bin \
+     vendor/xelex/P26/proprietary/vendor/firmware/passport_keyboard.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/passport_keyboard.bin
+ 
+diff --git a/proprietary/vendor/etc/audio_param/PlaybackACF_AudioParam.xml b/proprietary/vendor/etc/audio_param/PlaybackACF_AudioParam.xml
+new file mode 100644
+index 0000000..6e51007
+--- /dev/null
++++ b/proprietary/vendor/etc/audio_param/PlaybackACF_AudioParam.xml
+@@ -0,0 +1,121 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<AudioParam version="1.1">
++  <ParamTree>
++    <Param path="" param_id="1"/>
++    <Param path="Speaker" param_id="0"/>
++    <Param path="Default,Music,Speaker" param_id="2"/>
++  </ParamTree>
++  <ParamUnitPool>
++    <ParamUnit param_id="0">
++      <Param name="ui_visible" value="1"/>
++      <Param name="bes_loudness_L_hpf_fc" value="0x12C"/>
++      <Param name="bes_loudness_L_hpf_order" value="0x2"/>
++      <Param name="bes_loudness_L_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_R_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_Sep_LR_Filter" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Max" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Min" value="0x0"/>
++      <Param name="bes_loudness_Filter_First" value="0x0"/>
++      <Param name="bes_loudness_Num_Bands" value="0x0"/>
++      <Param name="bes_loudness_Flt_Bank_Order" value="0x0"/>
++      <Param name="bes_loudness_Cross_Freq" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Th" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="DRC_Gn" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Gn" value="0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Mode" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Delay" value="0x0"/>
++      <Param name="Att_Time" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="Rel_Time" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="Hyst_Th" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="Lim_Th" value="0"/>
++      <Param name="Lim_Gn" value="0"/>
++      <Param name="Lim_Const" value="0x0"/>
++      <Param name="Lim_Delay" value="0x0"/>
++      <Param name="SWIPRev" value="1312"/>
++    </ParamUnit>
++    <ParamUnit param_id="1">
++      <Param name="ui_visible" value="0"/>
++      <Param name="bes_loudness_L_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_R_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_Sep_LR_Filter" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Max" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Min" value="0x0"/>
++      <Param name="bes_loudness_Filter_First" value="0x0"/>
++      <Param name="bes_loudness_Num_Bands" value="0x0"/>
++      <Param name="bes_loudness_Flt_Bank_Order" value="0x0"/>
++      <Param name="bes_loudness_Cross_Freq" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Th" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="DRC_Gn" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Gn" value="0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Mode" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Delay" value="0x0"/>
++      <Param name="Att_Time" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="Rel_Time" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="Hyst_Th" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="Lim_Th" value="0"/>
++      <Param name="Lim_Gn" value="0"/>
++      <Param name="Lim_Const" value="0x0"/>
++      <Param name="Lim_Delay" value="0x0"/>
++      <Param name="SWIPRev" value="1312"/>
++    </ParamUnit>
++    <ParamUnit param_id="2">
++      <Param name="ui_visible" value="1"/>
++      <Param name="bes_loudness_L_hpf_fc" value="0x12C"/>
++      <Param name="bes_loudness_L_hpf_order" value="0x2"/>
++      <Param name="bes_loudness_L_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_R_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_Sep_LR_Filter" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Max" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Min" value="0x0"/>
++      <Param name="bes_loudness_Filter_First" value="0x0"/>
++      <Param name="bes_loudness_Num_Bands" value="0x0"/>
++      <Param name="bes_loudness_Flt_Bank_Order" value="0x0"/>
++      <Param name="bes_loudness_Cross_Freq" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Th" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="DRC_Gn" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Gn" value="0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Mode" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Delay" value="0x0"/>
++      <Param name="Att_Time" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="Rel_Time" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="Hyst_Th" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="Lim_Th" value="0"/>
++      <Param name="Lim_Gn" value="0"/>
++      <Param name="Lim_Const" value="0x0"/>
++      <Param name="Lim_Delay" value="0x0"/>
++      <Param name="SWIPRev" value="1312"/>
++    </ParamUnit>
++  </ParamUnitPool>
++</AudioParam>
+diff --git a/proprietary/vendor/etc/audio_param/PlaybackDRC_AudioParam.xml b/proprietary/vendor/etc/audio_param/PlaybackDRC_AudioParam.xml
+new file mode 100644
+index 0000000..454bdf6
+--- /dev/null
++++ b/proprietary/vendor/etc/audio_param/PlaybackDRC_AudioParam.xml
+@@ -0,0 +1,197 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<AudioParam version="1.1">
++  <ParamTree>
++    <Param path="Ring" param_id="0"/>
++    <Param path="Music" param_id="1"/>
++    <Param path="" param_id="2"/>
++    <Param path="Default,Ring" param_id="3"/>
++    <Param path="Default,Music" param_id="4"/>
++  </ParamTree>
++  <ParamUnitPool>
++    <ParamUnit param_id="0">
++      <Param name="ui_visible" value="1"/>
++      <Param name="bes_loudness_L_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_R_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_Sep_LR_Filter" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Max" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Min" value="0x0"/>
++      <Param name="bes_loudness_Filter_First" value="0x0"/>
++      <Param name="bes_loudness_Num_Bands" value="0x5"/>
++      <Param name="bes_loudness_Flt_Bank_Order" value="0x0"/>
++      <Param name="bes_loudness_Cross_Freq" value="0x6E,0x1B8,0x6E0,0x1F40,0x0,0x0,0x0"/>
++      <Param name="DRC_Th" value="-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0"/>
++      <Param name="DRC_Gn" value="6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0"/>
++      <Param name="SB_Gn" value="-10240,-5120,0,1024,0,0,0,0"/>
++      <Param name="SB_Mode" value="0x1,0x1,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Delay" value="0x0"/>
++      <Param name="Att_Time" value="0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4"/>
++      <Param name="Rel_Time" value="0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010"/>
++      <Param name="Hyst_Th" value="256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256"/>
++      <Param name="Lim_Th" value="32767"/>
++      <Param name="Lim_Gn" value="32767"/>
++      <Param name="Lim_Const" value="0x4"/>
++      <Param name="Lim_Delay" value="0x0"/>
++      <Param name="SWIPRev" value="1312"/>
++    </ParamUnit>
++    <ParamUnit param_id="1">
++      <Param name="ui_visible" value="1"/>
++      <Param name="bes_loudness_L_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_R_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_Sep_LR_Filter" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Max" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Min" value="0x0"/>
++      <Param name="bes_loudness_Filter_First" value="0x0"/>
++      <Param name="bes_loudness_Num_Bands" value="0x8"/>
++      <Param name="bes_loudness_Flt_Bank_Order" value="0x0"/>
++      <Param name="bes_loudness_Cross_Freq" value="0x12C,0x1F4,0x3E8,0x7D0,0xFA0,0x1F40,0x3E80"/>
++      <Param name="DRC_Th" value="-12800,-10240,-7680,-5120,0,-12800,-10240,-7680,-5120,0,-12800,-10240,-7680,-5120,0,-12800,-10240,-7680,-5120,0,-12800,-10240,-7680,-5120,0,-12800,-10240,-7680,-5120,0,-12800,-10240,-7680,-5120,0,-12800,-10240,-7680,-5120,0"/>
++      <Param name="DRC_Gn" value="3072,3072,3072,3072,0,3072,3072,3072,3072,0,3072,3072,3072,3072,0,3072,3072,3072,3072,0,3072,3072,3072,3072,0,3072,3072,3072,3072,0,3072,3072,3072,3072,0,3072,3072,3072,3072,0"/>
++      <Param name="SB_Gn" value="-2560,-768,0,0,0,0,0,0"/>
++      <Param name="SB_Mode" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Delay" value="0x0"/>
++      <Param name="Att_Time" value="0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4"/>
++      <Param name="Rel_Time" value="0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010"/>
++      <Param name="Hyst_Th" value="256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256"/>
++      <Param name="Lim_Th" value="32767"/>
++      <Param name="Lim_Gn" value="32767"/>
++      <Param name="Lim_Const" value="0x4"/>
++      <Param name="Lim_Delay" value="0x0"/>
++      <Param name="SWIPRev" value="1312"/>
++    </ParamUnit>
++    <ParamUnit param_id="2">
++      <Param name="ui_visible" value="0"/>
++      <Param name="bes_loudness_L_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_R_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_Sep_LR_Filter" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Max" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Min" value="0x0"/>
++      <Param name="bes_loudness_Filter_First" value="0x0"/>
++      <Param name="bes_loudness_Num_Bands" value="0x0"/>
++      <Param name="bes_loudness_Flt_Bank_Order" value="0x0"/>
++      <Param name="bes_loudness_Cross_Freq" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Th" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="DRC_Gn" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Gn" value="0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Mode" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Delay" value="0x0"/>
++      <Param name="Att_Time" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="Rel_Time" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="Hyst_Th" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="Lim_Th" value="0"/>
++      <Param name="Lim_Gn" value="0"/>
++      <Param name="Lim_Const" value="0x0"/>
++      <Param name="Lim_Delay" value="0x0"/>
++      <Param name="SWIPRev" value="1312"/>
++    </ParamUnit>
++    <ParamUnit param_id="3">
++      <Param name="ui_visible" value="1"/>
++      <Param name="bes_loudness_L_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_R_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_Sep_LR_Filter" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Max" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Min" value="0x0"/>
++      <Param name="bes_loudness_Filter_First" value="0x0"/>
++      <Param name="bes_loudness_Num_Bands" value="0x5"/>
++      <Param name="bes_loudness_Flt_Bank_Order" value="0x0"/>
++      <Param name="bes_loudness_Cross_Freq" value="0x6E,0x1B8,0x6E0,0x1F40,0x0,0x0,0x0"/>
++      <Param name="DRC_Th" value="-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0"/>
++      <Param name="DRC_Gn" value="6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0,6144,6144,6144,6144,0"/>
++      <Param name="SB_Gn" value="-10240,-5120,0,1024,0,0,0,0"/>
++      <Param name="SB_Mode" value="0x1,0x1,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Delay" value="0x0"/>
++      <Param name="Att_Time" value="0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4"/>
++      <Param name="Rel_Time" value="0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010"/>
++      <Param name="Hyst_Th" value="256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256"/>
++      <Param name="Lim_Th" value="32767"/>
++      <Param name="Lim_Gn" value="32767"/>
++      <Param name="Lim_Const" value="0x4"/>
++      <Param name="Lim_Delay" value="0x0"/>
++      <Param name="SWIPRev" value="1312"/>
++    </ParamUnit>
++    <ParamUnit param_id="4">
++      <Param name="ui_visible" value="1"/>
++      <Param name="bes_loudness_L_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_L_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_L_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_L_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_R_hpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_hpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_fc" value="0x0"/>
++      <Param name="bes_loudness_R_lpf_order" value="0x0"/>
++      <Param name="bes_loudness_R_bpf_fc" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_bw" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="bes_loudness_R_bpf_gain" value="0,0,0,0,0,0,0,0"/>
++      <Param name="bes_loudness_Sep_LR_Filter" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Max" value="0x0"/>
++      <Param name="bes_loudness_WS_Gain_Min" value="0x0"/>
++      <Param name="bes_loudness_Filter_First" value="0x0"/>
++      <Param name="bes_loudness_Num_Bands" value="0x8"/>
++      <Param name="bes_loudness_Flt_Bank_Order" value="0x0"/>
++      <Param name="bes_loudness_Cross_Freq" value="0x12C,0x1F4,0x3E8,0x7D0,0xFA0,0x1F40,0x3E80"/>
++      <Param name="DRC_Th" value="-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0,-15360,-12800,-10240,-7680,0"/>
++      <Param name="DRC_Gn" value="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Gn" value="0,0,0,0,0,0,0,0"/>
++      <Param name="SB_Mode" value="0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0"/>
++      <Param name="DRC_Delay" value="0x0"/>
++      <Param name="Att_Time" value="0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x40,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4,0xA4"/>
++      <Param name="Rel_Time" value="0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x1900,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010,0x4010"/>
++      <Param name="Hyst_Th" value="256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256"/>
++      <Param name="Lim_Th" value="32767"/>
++      <Param name="Lim_Gn" value="32767"/>
++      <Param name="Lim_Const" value="0x4"/>
++      <Param name="Lim_Delay" value="0x0"/>
++      <Param name="SWIPRev" value="1312"/>
++    </ParamUnit>
++  </ParamUnitPool>
++</AudioParam>
+diff --git a/proprietary/vendor/etc/audio_param/RingbackVol_AudioParam.xml b/proprietary/vendor/etc/audio_param/RingbackVol_AudioParam.xml
+new file mode 100644
+index 0000000..2295f09
+--- /dev/null
++++ b/proprietary/vendor/etc/audio_param/RingbackVol_AudioParam.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<AudioParam version="1.0">
++  <ParamTree>
++    <Param path="RCV" param_id="3"/>
++    <Param path="HS" param_id="1"/>
++    <Param path="HP" param_id="1"/>
++    <Param path="SPK" param_id="0"/>
++    <Param path="HS5POLE" param_id="1"/>
++    <Param path="USB" param_id="1"/>
++    <Param path="HEARING_AID" param_id="2"/>
++    <Param path="HSSPK" param_id="1"/>
++    <Param path="BT_A2DP" param_id="1"/>
++    <Param path="BT_A2DP_HP" param_id="1"/>
++    <Param path="BT_A2DP_SPK" param_id="1"/>
++  </ParamTree>
++  <ParamUnitPool>
++    <ParamUnit param_id="0">
++      <Param name="ringback_gain" value="22,19,16,13,10,7,4"/>
++    </ParamUnit>
++    <ParamUnit param_id="1">
++      <Param name="ringback_gain" value="27,24,21,18,15,12,9"/>
++    </ParamUnit>
++    <ParamUnit param_id="2">
++      <Param name="ringback_gain" value="48,33,25,19,13,6,0"/>
++    </ParamUnit>
++    <ParamUnit param_id="3">
++      <Param name="ringback_gain" value="18,15,12,9,6,3,0"/>
++    </ParamUnit>
++  </ParamUnitPool>
++</AudioParam>
+diff --git a/proprietary/vendor/etc/audio_param/SpeechVol_AudioParam.xml b/proprietary/vendor/etc/audio_param/SpeechVol_AudioParam.xml
+new file mode 100644
+index 0000000..3643fdb
+--- /dev/null
++++ b/proprietary/vendor/etc/audio_param/SpeechVol_AudioParam.xml
+@@ -0,0 +1,111 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<AudioParam version="1.0">
++  <ParamTree>
++    <Param path="RCV" param_id="0"/>
++    <Param path="HAC" param_id="1"/>
++    <Param path="HS" param_id="2"/>
++    <Param path="HP" param_id="2"/>
++    <Param path="SPK" param_id="3"/>
++    <Param path="HS5POLE" param_id="4"/>
++    <Param path="HS5POLE_ANC" param_id="4"/>
++    <Param path="TTY" param_id="5"/>
++    <Param path="USB" param_id="2"/>
++    <Param path="SPK_SV" param_id="3"/>
++    <Param path="RCV_SV" param_id="0"/>
++    <Param path="HEARING_AID" param_id="6"/>
++    <Param path="LPBK_RCV" param_id="0"/>
++    <Param path="LPBK_HP" param_id="2"/>
++    <Param path="LPBK_SPK" param_id="3"/>
++    <Param path="LPBK_NODELAY_HP_MIC1" param_id="2"/>
++    <Param path="LPBK_NODELAY_HP_MIC2" param_id="2"/>
++    <Param path="LPBK_NODELAY_HP_MIC3" param_id="2"/>
++    <Param path="RCV_EMERGENCY" param_id="0"/>
++    <Param path="RCV_2MIC" param_id="0"/>
++    <Param path="RCV_2MICEV" param_id="0"/>
++    <Param path="SPK_EMERGENCY" param_id="3"/>
++    <Param path="SPK_2MIC" param_id="3"/>
++    <Param path="SPK_2MICEV" param_id="3"/>
++    <Param path="BT" param_id="2"/>
++    <Param path="MISC" param_id="2"/>
++    <Param path="HEARING_AID" param_id="0"/>
++    <Param path="NB,RCV,GSM" param_id="20"/>
++    <Param path="NB,HAC,GSM" param_id="20"/>
++    <Param path="NB,TTY,GSM" param_id="20"/>
++    <Param path="WB,RCV,GSM" param_id="26"/>
++    <Param path="WB,HAC,GSM" param_id="26"/>
++    <Param path="WB,TTY,GSM" param_id="26"/>
++    <Param path="SWB,RCV,GSM" param_id="32"/>
++    <Param path="SWB,HAC,GSM" param_id="32"/>
++    <Param path="SWB,TTY,GSM" param_id="32"/>
++    <Param path="NB,SPK,GSM" param_id="14"/>
++    <Param path="WB,SPK,GSM" param_id="13"/>
++    <Param path="SWB,SPK,GSM" param_id="12"/>
++  </ParamTree>
++  <ParamUnitPool>
++    <ParamUnit param_id="0">
++      <Param name="dl_gain" value="22,19,16,13,10,7,4"/>
++      <Param name="ul_gain" value="23"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="1">
++      <Param name="dl_gain" value="22,19,16,13,10,7,4"/>
++      <Param name="ul_gain" value="0"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="2">
++      <Param name="dl_gain" value="27,24,21,18,15,12,9"/>
++      <Param name="ul_gain" value="27"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="3">
++      <Param name="dl_gain" value="22,19,16,13,10,7,4"/>
++      <Param name="ul_gain" value="27"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="4">
++      <Param name="dl_gain" value="27,24,21,18,15,12,9"/>
++      <Param name="ul_gain" value="24"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="5">
++      <Param name="dl_gain" value="27,24,21,18,15,12,9"/>
++      <Param name="ul_gain" value="0"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="6">
++      <Param name="dl_gain" value="48,33,25,19,13,6,0"/>
++      <Param name="ul_gain" value="0"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="12">
++      <Param name="dl_gain" value="22,19,16,13,10,7,4"/>
++      <Param name="ul_gain" value="20"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="13">
++      <Param name="dl_gain" value="22,19,16,13,10,7,4"/>
++      <Param name="ul_gain" value="20"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="14">
++      <Param name="dl_gain" value="22,19,16,13,10,7,4"/>
++      <Param name="ul_gain" value="20"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="20">
++      <Param name="dl_gain" value="22,19,16,13,10,7,0"/>
++      <Param name="ul_gain" value="20"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="26">
++      <Param name="dl_gain" value="18,15,12,9,6,3,0"/>
++      <Param name="ul_gain" value="20"/>
++      <Param name="stf_gain" value="0"/>
++    </ParamUnit>
++    <ParamUnit param_id="32">
++      <Param name="dl_gain" value="18,15,12,9,6,3,0"/>
++      <Param name="ul_gain" value="20"/>
++      <Param name="stf_gain" value="20"/>
++    </ParamUnit>
++  </ParamUnitPool>
++</AudioParam>
+diff --git a/proprietary/vendor/firmware/ocs72xxx_cf.bin b/proprietary/vendor/firmware/ocs72xxx_cf.bin
+new file mode 100644
+index 0000000000000000000000000000000000000000..9675ffeacf9662e69a4233f2a4581b24659574e6
+GIT binary patch
+literal 1028
+zcmd=1Daw_fT&$2%lv$RlkercOzyJq8aX1^qU<3jib|8a^fq?@^1%SkW7#RSi81j=7
+z&5evL4G`l0fq;R53n(xHhy#F%o+BhtSorjV6p8`y3!tJ^D7p|F-1<SbL-hY6OFuVU
+zzX&q}!vio6lfY&_BLk}cwSf9b@jpyI$TpDw4*~U);(v&Kg#T}lr61w{cX<4-4Y3B8
+zESSJ)g9Q>qD9HpW29ZG`L5eN_(-(+lMG}WGqkxPQD8~&*gZRLh_-_OxL42U@|8hVQ
+z#AjgG08DWV3?M!O!-D^eyi79894wryJZv27K^*OzLR_b~)qtW5U{MCPcJ?riHmE2M
+Z6Av>NP%Rf5C%Yd|lMt5|x7zUa832}|X#fBK
+
+literal 0
+HcmV?d00001
+
+-- 
+2.47.1
+
