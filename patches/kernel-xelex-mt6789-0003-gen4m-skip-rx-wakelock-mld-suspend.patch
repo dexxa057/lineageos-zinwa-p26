@@ -1,0 +1,117 @@
+From e0e6fb549bbfede185f4e5c81523278027248bd0 Mon Sep 17 00:00:00 2001
+From: Jis G Jacob <studiokeys@blissroms.org>
+Date: Thu, 24 Dec 2026 09:50:37 +0530
+Subject: [PATCH] gen4m: Skip the RX wakelock for MLD queries in suspend
+
+While suspended the firmware still passes all-nodes multicast, so that
+IPv6 router advertisements arrive. Routers that send MLD queries every
+few seconds therefore wake the device, and each one held it awake for
+another 300 ms. Still hand the queries to the stack, but let the
+device go back to sleep right away.
+
+Assisted-by: LLM
+Change-Id: I5035d92928b0793ca099a80f962a7fdd6a472a84
+Signed-off-by: Jis G Jacob <studiokeys@blissroms.org>
+---
+
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
+index 37603a2..7c7daa97 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
+@@ -95,6 +95,7 @@
+ #include <linux/ip.h>
+ #include <linux/tcp.h>
+ #include <linux/ipv6.h>
++#include <linux/icmpv6.h>
+ #include <net/ipv6.h>
+ #include <net/sch_generic.h>
+ #include <linux/skbuff.h>
+@@ -4498,6 +4499,40 @@ int hif_thread(void *data)
+ 	return 0;
+ }
+ 
++static u_int8_t kalIsMldQuery(const struct sk_buff *prSkb)
++{
++	const struct ethhdr *prEth;
++	const struct ipv6hdr *prIp6;
++	const struct ipv6_opt_hdr *prHopOpt;
++	const struct icmp6hdr *prIcmp6;
++	struct ethhdr rEth;
++	struct ipv6hdr rIp6;
++	struct ipv6_opt_hdr rHopOpt;
++	struct icmp6hdr rIcmp6;
++	int i4Offset = 0;
++
++	prEth = skb_header_pointer(prSkb, i4Offset, sizeof(rEth), &rEth);
++	if (!prEth || prEth->h_proto != htons(ETH_P_IPV6))
++		return FALSE;
++
++	i4Offset += sizeof(rEth);
++	prIp6 = skb_header_pointer(prSkb, i4Offset, sizeof(rIp6), &rIp6);
++	if (!prIp6 || prIp6->nexthdr != NEXTHDR_HOP)
++		return FALSE;
++
++	i4Offset += sizeof(rIp6);
++	prHopOpt = skb_header_pointer(prSkb, i4Offset, sizeof(rHopOpt),
++				      &rHopOpt);
++	if (!prHopOpt || prHopOpt->nexthdr != NEXTHDR_ICMP)
++		return FALSE;
++
++	i4Offset += ipv6_optlen(prHopOpt);
++	prIcmp6 = skb_header_pointer(prSkb, i4Offset, sizeof(rIcmp6),
++				     &rIcmp6);
++
++	return prIcmp6 && prIcmp6->icmp6_type == ICMPV6_MGM_QUERY;
++}
++
+ int rx_thread(void *data)
+ {
+ 	struct net_device *dev = data;
+@@ -4513,6 +4548,8 @@ int rx_thread(void *data)
+ 	KAL_WAKE_LOCK_T *prRxThreadWakeLock;
+ #endif
+ 	uint32_t u4LoopCount;
++	void *pvPkt = NULL;
++	u_int8_t fgHoldWakeLock;
+ 
+ 	/* for spin lock acquire and release */
+ 	KAL_SPIN_LOCK_DECLARATION();
+@@ -4573,6 +4610,7 @@ int rx_thread(void *data)
+ 				while (QUEUE_IS_NOT_EMPTY(
+ 				       &prGlueInfo->prAdapter->rRxQueue)) {
+ 					QUEUE_INITIALIZE(prTempRxQue);
++					fgHoldWakeLock = FALSE;
+ 
+ 					GLUE_ACQUIRE_SPIN_LOCK(prGlueInfo,
+ 					    SPIN_LOCK_RX_TO_OS_QUE);
+@@ -4586,16 +4624,23 @@ int rx_thread(void *data)
+ 						QUEUE_REMOVE_HEAD(prTempRxQue,
+ 						    prQueueEntry,
+ 						    struct QUE_ENTRY *);
++						pvPkt = GLUE_GET_PKT_DESCRIPTOR(
++						    prQueueEntry);
++						if (!prGlueInfo->
++						    fgIsInSuspendMode ||
++						    !kalIsMldQuery(pvPkt))
++							fgHoldWakeLock = TRUE;
+ 						kalRxIndicateOnePkt(prGlueInfo,
+-						    (void *)
+-						    GLUE_GET_PKT_DESCRIPTOR(
+-						    prQueueEntry));
++						    pvPkt);
+ 					}
+ 
+-				    KAL_WAKE_LOCK_TIMEOUT(prGlueInfo->prAdapter,
+-					prGlueInfo->rTimeoutWakeLock,
+-					MSEC_TO_JIFFIES(prGlueInfo->prAdapter
+-					->rWifiVar.u4WakeLockRxTimeout));
++				    if (fgHoldWakeLock)
++					KAL_WAKE_LOCK_TIMEOUT(
++					    prGlueInfo->prAdapter,
++					    prGlueInfo->rTimeoutWakeLock,
++					    MSEC_TO_JIFFIES(
++					    prGlueInfo->prAdapter->rWifiVar
++					    .u4WakeLockRxTimeout));
+ 				}
+ 			}
+ 			kalTraceEnd(); /* RX_TO_OS */
