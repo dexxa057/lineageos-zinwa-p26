@@ -1,0 +1,208 @@
+From 3e466ab0e4362adef2b5996bbbef43d9492f5677 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 21:25:13 +0100
+Subject: [PATCH] cam_cal: Register S5KJN1 EEPROM config and multi-address I2C
+ diagnostic probe
+
+Stock P26 cam_cal omitted S5KJN1_SENSOR_ID (0x38e1) from cam_cal_list.c and
+custom/layout/, causing camera_eeprom.ko to fail immediately with
+CAM_CAL_ERR_NO_DEVICE without ever probing i2c-8 (camera_eeprom0@50).
+
+- Register S5KJN1_SENSOR_ID (0xA0, MAX_EEPROM_SIZE_16K) in cam_cal_list.c
+  matching SM-A155F.
+- Add layout/s5kjn1_mtk_eeprom.c with a multi-address I2C probe across
+  0xA0..0xB0 (16-bit and 8-bit sub-addressing) that logs header bytes, 4KB
+  occupancy stats, and 0xFA0 format tags, enabling cam_cal automatically if
+  a standard MTK 0x010b00ff table is present while keeping uncalibrated
+  fallback safe otherwise.
+
+Change-Id: Ie0ab5405d003853f732b07dc1169d4ed43ad9d44
+---
+ .../cam_cal/src/custom/cam_cal_list.c         |   1 +
+ .../src/custom/layout/s5kjn1_mtk_eeprom.c     | 162 ++++++++++++++++++
+ 2 files changed, 163 insertions(+)
+ create mode 100644 drivers/misc/mediatek/cam_cal/src/custom/layout/s5kjn1_mtk_eeprom.c
+
+diff --git a/drivers/misc/mediatek/cam_cal/src/custom/cam_cal_list.c b/drivers/misc/mediatek/cam_cal/src/custom/cam_cal_list.c
+index 33b8b6a12..b0a6ea200 100644
+--- a/drivers/misc/mediatek/cam_cal/src/custom/cam_cal_list.c
++++ b/drivers/misc/mediatek/cam_cal/src/custom/cam_cal_list.c
+@@ -31,6 +31,7 @@ struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
+ 	{S5K3M5SX_SENSOR_ID, 0xA0, Common_read_region, MAX_EEPROM_SIZE_16K},
+ 	{IMX350_SENSOR_ID, 0xA0, Common_read_region},
+ 	{IMX499_SENSOR_ID, 0xA0, Common_read_region},
++	{S5KJN1_SENSOR_ID, 0xA0, Common_read_region, MAX_EEPROM_SIZE_16K},
+ 	/*  ADD before this line */
+ 	{0, 0, 0}       /*end of list */
+ };
+diff --git a/drivers/misc/mediatek/cam_cal/src/custom/layout/s5kjn1_mtk_eeprom.c b/drivers/misc/mediatek/cam_cal/src/custom/layout/s5kjn1_mtk_eeprom.c
+new file mode 100644
+index 000000000..d0ed8318f
+--- /dev/null
++++ b/drivers/misc/mediatek/cam_cal/src/custom/layout/s5kjn1_mtk_eeprom.c
+@@ -0,0 +1,162 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Copyright (c) 2026 P26 Community
++ *
++ * S5KJN1 (0x38e1) cam_cal layout & multi-address I2C EEPROM diagnostic probe.
++ */
++
++#define PFX "CAM_CAL"
++#define pr_fmt(fmt) PFX "[%s] " fmt, __func__
++
++#include <linux/kernel.h>
++#include <linux/i2c.h>
++#include <linux/string.h>
++#include "cam_cal_list.h"
++#include "eeprom_i2c_common_driver.h"
++#include "eeprom_i2c_custom_driver.h"
++#include "cam_cal_config.h"
++
++extern struct STRUCT_CAM_CAL_CONFIG_STRUCT s5kjn1_mtk_eeprom;
++
++static int s5kjn1_i2c_read16(struct i2c_client *client, u8 addr8, u16 reg_off, u8 *buf, u16 len)
++{
++	u8 cmd[2] = { (u8)(reg_off >> 8), (u8)(reg_off & 0xFF) };
++	struct i2c_msg msg[2];
++
++	msg[0].addr = addr8 >> 1;
++	msg[0].flags = client->flags & I2C_M_TEN;
++	msg[0].len = 2;
++	msg[0].buf = cmd;
++
++	msg[1].addr = addr8 >> 1;
++	msg[1].flags = (client->flags & I2C_M_TEN) | I2C_M_RD;
++	msg[1].len = len;
++	msg[1].buf = buf;
++
++	return (i2c_transfer(client->adapter, msg, 2) == 2) ? 0 : -EIO;
++}
++
++static int s5kjn1_i2c_read8(struct i2c_client *client, u8 addr8, u8 reg_off, u8 *buf, u16 len)
++{
++	struct i2c_msg msg[2];
++
++	msg[0].addr = addr8 >> 1;
++	msg[0].flags = client->flags & I2C_M_TEN;
++	msg[0].len = 1;
++	msg[0].buf = &reg_off;
++
++	msg[1].addr = addr8 >> 1;
++	msg[1].flags = (client->flags & I2C_M_TEN) | I2C_M_RD;
++	msg[1].len = len;
++	msg[1].buf = buf;
++
++	return (i2c_transfer(client->adapter, msg, 2) == 2) ? 0 : -EIO;
++}
++
++static unsigned int s5kjn1_layout_check(struct EEPROM_DRV_FD_DATA *pdata,
++					unsigned int sensorID)
++{
++	static const u8 cand_addrs[] = { 0xA0, 0xA2, 0xA4, 0xA6, 0xA8, 0xAC, 0xB0 };
++	struct i2c_client *client;
++	u8 hdr[64];
++	u8 mtk_ver[16];
++	u8 chunk[256];
++	u16 orig_addr;
++	u8 matched_addr = 0;
++	u32 check_id = 0;
++	unsigned int non_ff = 0, non_zero = 0;
++	size_t i, off, j;
++
++	if (sensorID != S5KJN1_SENSOR_ID)
++		return CAM_CAL_ERR_NO_DEVICE;
++
++	if (!pdata || !pdata->pdrv || !pdata->pdrv->pi2c_client ||
++	    !pdata->pdrv->pi2c_client->adapter) {
++		pr_info("s5kjn1_probe: null i2c client in pdata\n");
++		return CAM_CAL_ERR_NO_DEVICE;
++	}
++
++	client = pdata->pdrv->pi2c_client;
++	orig_addr = client->addr;
++
++	for (i = 0; i < ARRAY_SIZE(cand_addrs); i++) {
++		memset(hdr, 0, sizeof(hdr));
++		if (s5kjn1_i2c_read16(client, cand_addrs[i], 0x0000, hdr, sizeof(hdr)) == 0) {
++			matched_addr = cand_addrs[i];
++			pr_info("s5kjn1_probe: i2c-%d addr=0x%02x (16-bit) ACK! [00..1f]=%*ph\n",
++				i2c_adapter_id(client->adapter), cand_addrs[i], 32, hdr);
++			pr_info("s5kjn1_probe: i2c-%d addr=0x%02x [20..3f]=%*ph\n",
++				i2c_adapter_id(client->adapter), cand_addrs[i], 32, hdr + 32);
++			break;
++		}
++		memset(hdr, 0, sizeof(hdr));
++		if (s5kjn1_i2c_read8(client, cand_addrs[i], 0x00, hdr, 32) == 0) {
++			pr_info("s5kjn1_probe: i2c-%d addr=0x%02x (8-bit) ACK! [00..1f]=%*ph\n",
++				i2c_adapter_id(client->adapter), cand_addrs[i], 32, hdr);
++		}
++	}
++
++	if (!matched_addr) {
++		client->addr = orig_addr;
++		pr_info("s5kjn1_probe: no external 16-bit EEPROM ACKed on i2c-%d (probed 0xA0..0xB0)\n",
++			i2c_adapter_id(client->adapter));
++		return CAM_CAL_ERR_NO_DEVICE;
++	}
++
++	s5kjn1_mtk_eeprom.i2c_write_id = matched_addr;
++	client->addr = matched_addr >> 1;
++
++	for (off = 0; off < 0x1000; off += sizeof(chunk)) {
++		if (s5kjn1_i2c_read16(client, matched_addr, (u16)off, chunk, sizeof(chunk)) == 0) {
++			for (j = 0; j < sizeof(chunk); j++) {
++				if (chunk[j] != 0xFF)
++					non_ff++;
++				if (chunk[j] != 0x00)
++					non_zero++;
++			}
++		}
++	}
++	memset(mtk_ver, 0, sizeof(mtk_ver));
++	s5kjn1_i2c_read16(client, matched_addr, 0x0FA0, mtk_ver, sizeof(mtk_ver));
++	memcpy(&check_id, &hdr[1], sizeof(check_id));
++
++	pr_info("s5kjn1_probe: addr=0x%02x 4KB stats non_ff=%u non_zero=%u hdr_id@0x01=0x%08x [0fa0..0faf]=%*ph\n",
++		matched_addr, non_ff, non_zero, check_id, 16, mtk_ver);
++
++	if (check_id == s5kjn1_mtk_eeprom.layout->header_id) {
++		pr_info("s5kjn1_probe: matched standard MTK EEPROM header 0x%08x, enabling cam_cal!\n",
++			check_id);
++		return CAM_CAL_ERR_NO_ERR;
++	}
++
++	pr_info("s5kjn1_probe: custom/unprogrammed header 0x%08x (expected 0x%08x); keeping uncalibrated fallback safe\n",
++		check_id, s5kjn1_mtk_eeprom.layout->header_id);
++	return CAM_CAL_ERR_NO_DEVICE;
++}
++
++static struct STRUCT_CALIBRATION_LAYOUT_STRUCT cal_layout_table = {
++	0x00000001, 0x010b00ff, CAM_CAL_SINGLE_EEPROM_DATA,
++	{
++		{0x00000001, 0x00000000, 0x00000000, do_module_version},
++		{0x00000001, 0x00000005, 0x00000002, do_part_number},
++		{0x00000001, 0x00000017, 0x0000074C, do_single_lsc},
++		{0x00000001, 0x00000007, 0x0000000E, do_2a_gain},
++		{0x00000001, 0x00000763, 0x00000800, do_pdaf},
++		{0x00000000, 0x00000FAE, 0x00000550, do_stereo_data},
++		{0x00000001, 0x00000000, 0x00001600, do_dump_all},
++		{0x00000001, 0x00000F80, 0x0000000A, do_lens_id}
++	}
++};
++
++struct STRUCT_CAM_CAL_CONFIG_STRUCT s5kjn1_mtk_eeprom = {
++	.name = "s5kjn1_mtk_eeprom",
++	.check_layout_function = s5kjn1_layout_check,
++	.read_function = Common_read_region,
++	.layout = &cal_layout_table,
++	.sensor_id = S5KJN1_SENSOR_ID,
++	.i2c_write_id = 0xA0,
++	.max_size = 0x4000,
++	.enable_preload = 1,
++	.preload_size = 0x1500,
++	.has_stored_data = 1,
++};
+-- 
+2.47.3
+

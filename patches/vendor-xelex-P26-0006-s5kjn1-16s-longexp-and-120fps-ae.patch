@@ -1,0 +1,37 @@
+diff --git a/proprietary/vendor/lib64/libcam.halsensor.so b/proprietary/vendor/lib64/libcam.halsensor.so
+index a68ec39474f658178f59737b34afc7b9db1fa24a..34297dc5044becb1c54ac39fb714cf7f351a418a 100644
+GIT binary patch
+delta 66
+zcmZoTX59cpEsQNpEzB(}EvzkUTi6@Ua8xiHxU|D``=|DfGweXj0mPg@%mu{UK+FTg
+MyxTj@@KuNb0JPs7NdN!<
+
+delta 62
+zcmZoTX59cpEsQNpEzB(}EvzkUTi6@UOmDct%G=(1h8>7GfS41Axqz4(h<SjRcYE&{
+HzG5)|FF+c>
+
+diff --git a/proprietary/vendor/lib64/libmtkcam.logicalmodule.so b/proprietary/vendor/lib64/libmtkcam.logicalmodule.so
+index b7acb7d2438f221e06cd0d7cc8d62fd88ce81632..5dd9c86f4b653bb3ca44f40b6e769a32cc02e21e 100644
+GIT binary patch
+delta 56
+zcmZp;ZP@@sEsQNpEzB(}EvzkUE$l5EEu34pwiI(zFdVqF!*u(n_C3X1K+FxqJlppa
+I^B(yL0Ct!c`Tzg`
+
+delta 52
+zcmZp;ZP@@sEsQNpEzB(}EvzkUE$l5EEu34pwiHhnkmlrRKTymC#N0s4v;9CZ?}48H
+D`Xm%J
+
+diff --git a/proprietary/vendor/lib64/s5kjn1_mipi_raw_tuning.so b/proprietary/vendor/lib64/s5kjn1_mipi_raw_tuning.so
+index 0425851e1fb472ab5e1c9884d7fa75deb14ae5f4..736f4a1387c0c3eb745f4e58446400869c4a6cbf 100644
+GIT binary patch
+delta 492
+zcmeyc`Y7WEAZ}=3Y+-6)ZeeL*ZDDI+Z{cX+Y~gC*ZsBR+ZQ*O-ZxLt_Y!PY^ZV_n_
+zZ4qk`Z;@z`+#>a4CgbGxr!%F1SQ?0BfLIoY<$zcoh!ucX5r~z5SQ&^_fLIlX)qq$X
+zh&6y%bNkboTKs?OI~5ohjx1te$mL)F0~nu!6P3RXji11UDlgBC%72Z<KgNS9zmXTr
+zuV;W+xP}i^!7hGO{%rwNzMv2)KUNr(e?SD4ZzqPzza|diTQk5N&?AYeAW0gPA1RB<
+tFPUyQpI3T&Lp7rfb9>8dZ6MYGV%_a6v-KP=G2U%ImaD)0SgwKA3jmhpgZ%&i
+
+delta 176
+zcmWN=$qB+h00mG+qj8T*+~O8@jT&viZoH%d1#|c?B}hmKUWKW^6krE}0gq`w@IQFT
+z{V5XmA&^2E8ZyX2M-F)uP(%r3RA8Wr8tQ1kL=!Ev(LwiNeFAZnabR(e`#j(wkJ#oh
+vPk72Rp7Vm2yyCTr1IPH?POfe$|12(=M7ZHC?-WA!_!4g!d3zOk2j}|-S36D#
+

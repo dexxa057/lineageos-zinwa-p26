@@ -1,0 +1,22 @@
+diff --git a/proprietary/vendor/etc/media_profiles_V1_0.xml b/proprietary/vendor/etc/media_profiles_V1_0.xml
+index eb64d48..0f104e8 100644
+--- a/proprietary/vendor/etc/media_profiles_V1_0.xml
++++ b/proprietary/vendor/etc/media_profiles_V1_0.xml
+@@ -1632,7 +1632,7 @@
+         minBitRate="64000" maxBitRate="50000000"
+         minFrameWidth="176" maxFrameWidth="2560"
+         minFrameHeight="144" maxFrameHeight="1440"
+-        minFrameRate="15" maxFrameRate="30" />
++        minFrameRate="15" maxFrameRate="120" />
+     <VideoEncoderCap name="h263" enabled="true"
+         minBitRate="64000" maxBitRate="2000000"
+         minFrameWidth="176" maxFrameWidth="640"
+@@ -1647,7 +1647,7 @@
+         minBitRate="64000" maxBitRate="60000000"
+         minFrameWidth="176" maxFrameWidth="2560"
+         minFrameHeight="144" maxFrameHeight="1440"
+-        minFrameRate="15" maxFrameRate="30" />
++        minFrameRate="15" maxFrameRate="120" />
+     <AudioEncoderCap name="aac" enabled="true"
+         minBitRate="758" maxBitRate="288000"
+         minSampleRate="8000" maxSampleRate="48000"

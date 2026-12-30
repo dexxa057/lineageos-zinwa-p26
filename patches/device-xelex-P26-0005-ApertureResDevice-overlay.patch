@@ -1,0 +1,88 @@
+From 624647b16aeb570c72d5496744bf00eb2f9dea11 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 21:25:13 +0100
+Subject: [PATCH] P26: Add ApertureResDevice overlay for 24/60fps video
+ configurations
+
+Enable 24/30/60 fps on SD, HD, and FHD video qualities for the rear
+S5KJN1 camera while capping QHD (2560x1440) to 24/30 fps in accordance
+with the MT6789 hardware encoder limits.
+
+Change-Id: I1ffbad5a8af14e5d8cb9c45618b275517cc37136
+---
+ device.mk                                          |  1 +
+ resource-overlay/ApertureResDevice/Android.bp      |  9 +++++++++
+ .../ApertureResDevice/AndroidManifest.xml          | 11 +++++++++++
+ .../ApertureResDevice/res/values/config.xml        | 14 ++++++++++++++
+ 4 files changed, 35 insertions(+)
+ create mode 100644 resource-overlay/ApertureResDevice/Android.bp
+ create mode 100644 resource-overlay/ApertureResDevice/AndroidManifest.xml
+ create mode 100644 resource-overlay/ApertureResDevice/res/values/config.xml
+
+diff --git a/device.mk b/device.mk
+index dc72c27..0bf4c54 100644
+--- a/device.mk
++++ b/device.mk
+@@ -16,6 +16,7 @@ PRODUCT_COPY_FILES += \
+ 
+ # Overlays
+ PRODUCT_PACKAGES += \
++    ApertureResDevice \
+     DeviceSettingsResDevice \
+     FrameworksResDevice \
+     LineageSDKResDevice \
+diff --git a/resource-overlay/ApertureResDevice/Android.bp b/resource-overlay/ApertureResDevice/Android.bp
+new file mode 100644
+index 0000000..3514a91
+--- /dev/null
++++ b/resource-overlay/ApertureResDevice/Android.bp
+@@ -0,0 +1,9 @@
++//
++// SPDX-FileCopyrightText: The LineageOS Project
++// SPDX-License-Identifier: Apache-2.0
++//
++
++runtime_resource_overlay {
++    name: "ApertureResDevice",
++    product_specific: true,
++}
+diff --git a/resource-overlay/ApertureResDevice/AndroidManifest.xml b/resource-overlay/ApertureResDevice/AndroidManifest.xml
+new file mode 100644
+index 0000000..431ae6f
+--- /dev/null
++++ b/resource-overlay/ApertureResDevice/AndroidManifest.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++          package="org.lineageos.aperture.overlay.p26">
++    <overlay android:targetPackage="org.lineageos.aperture"
++             android:isStatic="true"
++             android:priority="600" />
++</manifest>
+diff --git a/resource-overlay/ApertureResDevice/res/values/config.xml b/resource-overlay/ApertureResDevice/res/values/config.xml
+new file mode 100644
+index 0000000..5b7e758
+--- /dev/null
++++ b/resource-overlay/ApertureResDevice/res/values/config.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Main rear S5KJN1 camera (ID 0):
++         - SD/HD/FHD support 24, 30, and 60 fps (via S5KJN1 2032x1524@60fps CUSTOM1).
++         - QHD (2560x1440) is capped at 24/30 fps by MT6789 hardware video encoder. -->
++    <string-array name="config_additionalVideoConfigurations">
++        <item>0</item> <item>sd|hd|fhd</item> <item>24|30|60</item>
++        <item>0</item> <item>qhd</item> <item>24|30|-60</item>
++    </string-array>
++</resources>
+-- 
+2.47.3
+

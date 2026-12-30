@@ -1,0 +1,172 @@
+From 5f8649fa1db989fc4bd81cf029c1b9708de010d6 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 21:25:13 +0100
+Subject: [PATCH] lens: dw9714af: Enable LSC hardware slope damping and
+ soft-landing
+
+Stock DW9714AF drives the voice-coil actuator in un-damped direct-step
+mode (S[3:0] = 0x0), causing mechanical spring ringing during contrast
+AF sweeps and writing DAC code 8 instead of PD=1 (0x80, 0x00) on close.
+
+- Initialize DW9714 Linear Slope Control (0xEC/0xA3 unlock, 0xA1=0x05
+  DLC=0 MCLK=1x, 0xF2=0x00 T_SRC=0, 0xDC/0x51 lock) and drive steps with
+  S[3:0]=0x05 (1 DAC code per ~126 us micro-step) to eliminate lens
+  ringing without depending on uncalibrated per-unit spring f0.
+- Ramp the lens down gently (200 -> 80) before sending true PD=1
+  power-down (0x80, 0x00) in DW9714AF_Release.
+
+Change-Id: Ief81e019a9296834debdc2427dbe8f6ec298e304
+---
+ .../main/common/dw9714af/DW9714AF.c           | 82 ++++++++++++++++---
+ 1 file changed, 70 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/misc/mediatek/lens/vcm/proprietary/main/common/dw9714af/DW9714AF.c b/drivers/misc/mediatek/lens/vcm/proprietary/main/common/dw9714af/DW9714AF.c
+index 9afa0ae58..5e8a55d9e 100644
+--- a/drivers/misc/mediatek/lens/vcm/proprietary/main/common/dw9714af/DW9714AF.c
++++ b/drivers/misc/mediatek/lens/vcm/proprietary/main/common/dw9714af/DW9714AF.c
+@@ -3,12 +3,8 @@
+  * Copyright (c) 2019 MediaTek Inc.
+  */
+ 
+-
+-
+ /*
+- * DW9714AF voice coil motor driver
+- *
+- *
++ * DW9714AF voice coil motor driver with Linear Slope Control (LSC) damping
+  */
+ 
+ #include <linux/delay.h>
+@@ -21,6 +17,16 @@
+ #define AF_DRVNAME "DW9714AF_DRV"
+ #define AF_I2C_SLAVE_ADDR 0x18
+ 
++/*
++ * DW9714 Linear Slope Control (LSC):
++ * - 0xA1 = 0x05: DLC = 0 (linear slope mode, independent of uncalibrated VCM
++ *   spring resonant frequency f0), MCLK[1:0] = 01 (1x internal clock).
++ * - 0xF2 = 0x00: T_SRC[4:0] = 00000 (1x step-period base).
++ * - S[3:2] = 01 (1 DAC code per micro-step), S[1:0] = 01 (~126 us per code),
++ *   ramping a 40-code contrast AF step linearly in ~5 ms without ringing.
++ */
++#define DW9714_LSC_STEP_MODE 0x05
++
+ #define AF_DEBUG
+ #ifdef AF_DEBUG
+ #define LOG_INF(format, args...)                                               \
+@@ -36,29 +42,63 @@ static spinlock_t *g_pAF_SpinLock;
+ static unsigned long g_u4AF_INF;
+ static unsigned long g_u4AF_MACRO = 1023;
+ static unsigned long g_u4CurrPosition;
++static int g_i4LscInited;
+ 
+-
+-static int s4AF_WriteReg(u16 a_u2Data)
++static int s4AF_WriteBytes(u8 a_u1Byte0, u8 a_u1Byte1)
+ {
+ 	int i4RetValue = 0;
++	char puSendCmd[2];
+ 
+-	char puSendCmd[2] = {(char)(a_u2Data >> 4),
+-			     (char)((a_u2Data & 0xF) << 4)};
++	puSendCmd[0] = (char)a_u1Byte0;
++	puSendCmd[1] = (char)a_u1Byte1;
+ 
+ 	g_pstAF_I2Cclient->addr = AF_I2C_SLAVE_ADDR;
+-
+ 	g_pstAF_I2Cclient->addr = g_pstAF_I2Cclient->addr >> 1;
+ 
+ 	i4RetValue = i2c_master_send(g_pstAF_I2Cclient, puSendCmd, 2);
+ 
+ 	if (i4RetValue < 0) {
+-		LOG_INF("I2C send failed!!\n");
++		LOG_INF("I2C send failed (0x%02x, 0x%02x)!!\n",
++			a_u1Byte0, a_u1Byte1);
+ 		return -1;
+ 	}
+ 
+ 	return 0;
+ }
+ 
++static void s4AF_InitLSC(void)
++{
++	if (g_i4LscInited)
++		return;
++
++	/* Exit standby (PD = 0) and wait t_OPR >= 100 us before unlock */
++	if (s4AF_WriteBytes(0x00, 0x00) < 0)
++		return;
++	usleep_range(150, 250);
++
++	if (s4AF_WriteBytes(0xEC, 0xA3) == 0 &&
++	    s4AF_WriteBytes(0xA1, 0x05) == 0 &&
++	    s4AF_WriteBytes(0xF2, 0x00) == 0 &&
++	    s4AF_WriteBytes(0xDC, 0x51) == 0) {
++		g_i4LscInited = 1;
++		LOG_INF("DW9714 LSC hardware slope damping enabled\n");
++	}
++}
++
++static int s4AF_WriteReg(u16 a_u2Data)
++{
++	u8 u1Byte0;
++	u8 u1Byte1;
++
++	if (a_u2Data > 1023)
++		a_u2Data = 1023;
++
++	u1Byte0 = (u8)((a_u2Data >> 4) & 0x3F);
++	u1Byte1 = (u8)(((a_u2Data & 0x0F) << 4) | DW9714_LSC_STEP_MODE);
++
++	return s4AF_WriteBytes(u1Byte0, u1Byte1);
++}
++
+ static inline int getAFInfo(__user struct stAF_MotorInfo *pstMotorInfo)
+ {
+ 	struct stAF_MotorInfo stMotorInfo;
+@@ -88,6 +128,8 @@ static int initAF(void)
+ 	LOG_INF("+\n");
+ 
+ 	if (*g_pAF_Opened == 1) {
++		g_i4LscInited = 0;
++		s4AF_InitLSC();
+ 
+ 		spin_lock(g_pAF_SpinLock);
+ 		*g_pAF_Opened = 2;
+@@ -104,6 +146,12 @@ static inline int moveAF(unsigned long a_u4Position)
+ {
+ 	int ret = 0;
+ 
++	if (!g_i4LscInited)
++		s4AF_InitLSC();
++
++	if (a_u4Position > 1023)
++		a_u4Position = 1023;
++
+ 	if (s4AF_WriteReg((unsigned short)a_u4Position) == 0) {
+ 		g_u4CurrPosition = a_u4Position;
+ 		ret = 0;
+@@ -175,8 +223,18 @@ int DW9714AF_Release(struct inode *a_pstInode, struct file *a_pstFile)
+ 
+ 	if (*g_pAF_Opened == 2) {
+ 		LOG_INF("Wait\n");
+-		s4AF_WriteReg(0x80); /* Power down mode */
++		if (g_u4CurrPosition > 200) {
++			s4AF_WriteReg(200);
++			msleep(8);
++		}
++		if (g_u4CurrPosition > 80) {
++			s4AF_WriteReg(80);
++			msleep(8);
++		}
++		s4AF_WriteBytes(0x80, 0x00); /* Power down mode (PD = 1) */
++		g_u4CurrPosition = 0;
+ 	}
++	g_i4LscInited = 0;
+ 
+ 	if (*g_pAF_Opened) {
+ 		LOG_INF("Free\n");
+-- 
+2.47.3
+
