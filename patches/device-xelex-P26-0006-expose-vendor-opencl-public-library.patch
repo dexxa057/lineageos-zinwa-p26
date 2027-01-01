@@ -1,0 +1,49 @@
+From cb8dc3217649e6c191f9478d85f2f2d82baa250d Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 14:52:28 +0100
+Subject: [PATCH] P26: Expose vendor libOpenCL.so via public.libraries.txt
+
+Both 32-bit and 64-bit Mali-G57 OpenCL ICD loader binaries
+(/vendor/lib/libOpenCL.so and /vendor/lib64/libOpenCL.so), their Mali
+driver backend (/vendor/lib(64)/egl/libGLES_mali.so), and their VNDK-SP
+dependencies already carry u:object_r:same_process_hal_file:s0 under
+SELinux enforcing, but /vendor/etc/public.libraries.txt was omitted.
+
+Install /vendor/etc/public.libraries.txt listing libOpenCL.so so
+SystemConfig and libnativeloader link libOpenCL.so from the sphal
+namespace only for apps explicitly declaring <uses-native-library
+android:name="libOpenCL.so" />.
+
+Change-Id: I448fd83ca93ddb7fb2419d11025627263fa393e2
+---
+ configs/public.libraries.txt | 2 ++
+ device.mk                    | 4 ++++
+ 2 files changed, 6 insertions(+)
+ create mode 100644 configs/public.libraries.txt
+
+diff --git a/configs/public.libraries.txt b/configs/public.libraries.txt
+new file mode 100644
+index 0000000..a8826bc
+--- /dev/null
++++ b/configs/public.libraries.txt
+@@ -0,0 +1,2 @@
++# Vendor public native libraries accessible via <uses-native-library>
++libOpenCL.so
+diff --git a/device.mk b/device.mk
+index 0bf4c54..8a42d00 100644
+--- a/device.mk
++++ b/device.mk
+@@ -14,6 +14,10 @@ PRODUCT_AAPT_PREF_CONFIG := xxhdpi
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/configs/idc/touch_kbd.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/touch_kbd.idc
+ 
++# OpenCL (Mali-G57 MC2 ICD loader for <uses-native-library android:name="libOpenCL.so">)
++PRODUCT_COPY_FILES += \
++    $(LOCAL_PATH)/configs/public.libraries.txt:$(TARGET_COPY_OUT_VENDOR)/etc/public.libraries.txt
++
+ # Overlays
+ PRODUCT_PACKAGES += \
+     ApertureResDevice \
+-- 
+2.47.3
+

@@ -1,0 +1,21 @@
+From 643714d59992bc3f2f6b2bba481112b1b5c5725e Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 16:43:37 +0100
+Subject: [PATCH] P26: Expose native 4080x3060 RAW16 stream geometry for S5KJN1
+ in metastore
+
+---
+ .../vendor/lib64/libmtkcam_metastore.so       | Bin 675568 -> 675568 bytes
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+
+diff --git a/proprietary/vendor/lib64/libmtkcam_metastore.so b/proprietary/vendor/lib64/libmtkcam_metastore.so
+index f0161a4ecd2fe5e3fe5d8da23be66d2e60c455d9..c079098217d0612bfd0d0ac702035dd8a2088744 100644
+GIT binary patch
+delta 79
+zcmew`SM$SM&4w1n7N!>FEi3}zJd*z!gXYvV2FWWhU!5)!&ay!8CpW{-1<s5YA38Hk
+e>?&ZK@~8c5I13Q70x=s9vjZ{5_Os!f%HIL}PawPi
+
+delta 71
+zcmew`SM$SM&4w1n7N!>FEi3}z(-+KVmYA*)&N4;t3pc~h1<s5YA38Hk>?&ZK@~!=B
+WI13Q70x=s9vjZ{5_Os!f%HIJMcpaz!
+

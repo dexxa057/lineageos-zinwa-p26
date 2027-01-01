@@ -1,0 +1,85 @@
+From 5a0615aead1aedef42d65d5aeaf77b8b1880f4e2 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 19:35:04 +0100
+Subject: [PATCH] cameraservice: Populate fixed dynamic
+ postRawSensitivityBoost=100 on P26 S5KJN1
+
+---
+ .../common/hidl/HidlProviderInfo.cpp          |  8 ++++
+ .../device3/Camera3OutputUtils.cpp            | 37 +++++++++++++++++++
+ 2 files changed, 45 insertions(+)
+
+diff --git a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+index 8b041ad7965e43a5c380768844dfc62ddff1a49f..ee8f7224817b0316c410d444549b2232ab73e999 100644
+--- a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
++++ b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+@@ -825,6 +825,14 @@ HidlProviderInfo::HidlDeviceInfo3::HidlDeviceInfo3(
+                                 mCameraCharacteristics,
+                                 ANDROID_REQUEST_AVAILABLE_CHARACTERISTICS_KEYS,
+                                 ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
++                        addAvailableKeyIfMissing(
++                                mCameraCharacteristics,
++                                ANDROID_REQUEST_AVAILABLE_REQUEST_KEYS,
++                                ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST);
++                        addAvailableKeyIfMissing(
++                                mCameraCharacteristics,
++                                ANDROID_REQUEST_AVAILABLE_RESULT_KEYS,
++                                ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST);
+                     }
+                 }
+ 
+diff --git a/services/camera/libcameraservice/device3/Camera3OutputUtils.cpp b/services/camera/libcameraservice/device3/Camera3OutputUtils.cpp
+index 41c3266f25f6ceb6f4c8b1a7719d45e13878d518..2d413130f2d5cecfb2f92f0189c8b8d20da832a4 100644
+--- a/services/camera/libcameraservice/device3/Camera3OutputUtils.cpp
++++ b/services/camera/libcameraservice/device3/Camera3OutputUtils.cpp
+@@ -212,6 +212,36 @@ status_t fixupDeviceTypeTag(const CameraMetadata& staticInfo, CameraMetadata& re
+     return res;
+ }
+ 
++status_t fixupFixedPostRawSensitivityBoostTag(
++        const CameraMetadata& staticInfo, CameraMetadata& resultMetadata) {
++    if (resultMetadata.exists(ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST)) {
++        return OK;
++    }
++    camera_metadata_ro_entry_t facingEntry = staticInfo.find(ANDROID_LENS_FACING);
++    camera_metadata_ro_entry_t pixArrEntry =
++            staticInfo.find(ANDROID_SENSOR_INFO_PIXEL_ARRAY_SIZE);
++    camera_metadata_ro_entry_t boostRangeEntry =
++            staticInfo.find(ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
++    if (facingEntry.count == 1 &&
++            facingEntry.data.u8[0] == ANDROID_LENS_FACING_BACK &&
++            pixArrEntry.count == 2 &&
++            pixArrEntry.data.i32[0] == 4080 &&
++            pixArrEntry.data.i32[1] == 3060 &&
++            boostRangeEntry.count == 2 &&
++            boostRangeEntry.data.i32[0] == 100 &&
++            boostRangeEntry.data.i32[1] == 100) {
++        const int32_t kUnityPostRawBoost = 100;
++        status_t res = resultMetadata.update(
++                ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST, &kUnityPostRawBoost, 1);
++        if (res != OK) {
++            ALOGE("%s: Failed to update ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST: %s (%d)",
++                    __FUNCTION__, strerror(-res), res);
++            return res;
++        }
++    }
++    return OK;
++}
++
+ void correctMeteringRegions(camera_metadata_t *meta) {
+     if (meta == nullptr) return;
+ 
+@@ -485,6 +515,13 @@ void sendCaptureResult(
+             strerror(-res), res);
+         return;
+     }
++    res = fixupFixedPostRawSensitivityBoostTag(states.deviceInfo, captureResult.mMetadata);
++    if (res != OK) {
++        SET_ERR(CAMERA_HAL_CALLBACK_ERROR,
++            "Failed to set fixed post-RAW sensitivity boost in result metadata: %s (%d)",
++            strerror(-res), res);
++        return;
++    }
+     for (auto& physicalMetadata : captureResult.mPhysicalMetadatas) {
+         res = fixupAutoframingTags(physicalMetadata.mCameraMetadataInfo.
+                 get<CameraMetadataInfo::metadata>());

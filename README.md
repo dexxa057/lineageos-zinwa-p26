@@ -2,11 +2,26 @@
 
 Custom-built **LineageOS 24.0 (`lineage-24.0`)** ROM for the **Zinwa P26** (MediaTek Helio G99 `MT6789`, 12 GB RAM, 256 GB UFS, BlackBerry Passport Q30 housing), incorporating verified hardware fixes on top of the official LineageOS 24.0 trees, Zinwa's `20261212` stock firmware calibration, and Samsung ISOCELL JN1 (`S5KJN1`) camera hardware capabilities ported from the Galaxy A15 (`MT6789`).
 
-> **TouchSuite Compatibility Note:** Input device names and kernel modules (`touch_kbd`, `P26-keyboard` / `aw95016`, `synaptics_dsx_keyboard`) remain **100% preserved** in `v24.0-20261229` so existing **TouchSuite** installations continue working out of the box without regression.
+[**Download `v24.0-20261230`**](https://github.com/dexxa057/lineageos-zinwa-p26/releases/tag/v24.0-20261230) · [Installation and upgrades](#installation--upgrade-instructions) · [Patch set](patches/)
+
+## What's new in `20261230`
+
+The rear **Samsung ISOCELL JN1** now exposes standard **Camera2 RAW** at **`4080 × 3060` (12.5 MP)**. A compatible camera app can save a DNG for editing or combine RAW frames for HDR. The camera app controls these features. Aperture stays at the `20261229` version, and this build keeps the sensor's binned mode. **50 MP capture remains unavailable.**
+
+| Change since [`20261229`](https://github.com/dexxa057/lineageos-zinwa-p26/releases/tag/v24.0-20261229) | What apps can use | Patches |
+| --- | --- | --- |
+| Rear RAW stream | The MediaTek metastore exposes native `4080 × 3060` RAW16. CameraService advertises `RAW` when the stream is present, keeping hardware level `LIMITED`. | [Vendor 0007](patches/vendor-xelex-P26-0007-s5kjn1-native-raw16.patch) · [Framework 0005](patches/frameworks-av-0005-s5kjn1-raw-capability.patch) |
+| Post-RAW sensitivity | CameraService supplies the missing range `[100, 100]` and fills missing capture results with `100` (1×). DNG writers can read the fixed gain consistently. | [Framework 0002](patches/frameworks-av-0002-cameraservice-rear-post-raw-boost-range.patch) · [Framework 0004](patches/frameworks-av-0004-s5kjn1-raw-result-boost.patch) |
+| Lens shading | Apps can request the rear camera's `17 × 17` shading map to correct brightness and color falloff toward the edges. | [Framework 0003](patches/frameworks-av-0003-s5kjn1-raw-lens-shading.patch) |
+| OpenCL | The P26 lists `libOpenCL.so` in `/vendor/etc/public.libraries.txt`. Apps that declare this native library and implement OpenCL can use the existing 32-bit and 64-bit Mali-G57 libraries. | [Device 0006](patches/device-xelex-P26-0006-expose-vendor-opencl-public-library.patch) |
+
+**TouchSuite** keeps the same keyboard input names and modules (`touch_kbd`, `P26-keyboard` / `aw95016`, `synaptics_dsx_keyboard`). The kernel stays at `5.10.198-g3e466ab0e436`.
+
+**For builders** — Starting from the `20261229` trees, apply the six patches above in their respective projects, in numeric order within each project. Apply `frameworks-av-0002` through `0005` in sequence. Vendor patch `0007` requires the matching `libmtkcam_metastore.so` from the previous patch set.
 
 ---
 
-## Key Fixes Included in `20261229` (`v24.0-20261229`)
+## Features carried forward from `20261229` and earlier
 
 ### 1. Rear Camera Overhaul — Samsung ISOCELL JN1 (`S5KJN1`) `26 MHz` MCLK, `60/120 FPS` Video, `16 s` Hardware Long Exposure & `DW9714` VCM Damping *(New in `20261229`)*
 - **Kernel — `S5KJN1` `26 MHz` MCLK Fix, `60/120 FPS` Sensor Modes, `64x` Analog Gain & `16 s` Hardware Long Exposure ([`patches/kernel-xelex-mt6789-0004-imgsensor-s5kjn1-unlock-high-fps-and-mclk.patch`](patches/kernel-xelex-mt6789-0004-imgsensor-s5kjn1-unlock-high-fps-and-mclk.patch)):**
@@ -38,35 +53,53 @@ Custom-built **LineageOS 24.0 (`lineage-24.0`)** ROM for the **Zinwa P26** (Medi
 
 ## Installation & Upgrade Instructions
 
-> **Signing Keys (`/O=P26-Community/OU=LineageOS/CN=Zinwa-P26`):**
-> - **Upgrading from an earlier `P26-Community` release (`v24.0-20261225`, `v24.0-20261227`, or `v24.0-20261228`)?** **No data wipe is needed.** Dirty-flash directly via `adb sideload` (Section A below).
-> - **Using Google Apps (`MindTheGapps 17.0`)?** Because the Zinwa P26 uses A/B Seamless Updates and `MindTheGapps 17.0` does not yet ship an `addon.d` survival script for Android 17, **re-sideload `MindTheGapps` onto the new slot before booting Android** (Step A.4 below) so Play Store / Play Services never crash after an OTA.
-> - **Switching from Zinwa Stock OS or Official LineageOS for the first time?** A one-time **Clean Flash (`Format data` in Recovery)** is **mandatory** due to Android key signature verification (Section B or C below).
+**Zinwa P26 only. Back up your data before installing.** Download files from [the `20261230` release](https://github.com/dexxa057/lineageos-zinwa-p26/releases/tag/v24.0-20261230). Use files from the same release throughout.
 
-### A. Dirty-Flash Upgrade from `P26-Community` `v24.0-20261225` / `20261227` / `20261228` (Keeps All Data)
-1. Verify checksums (`sha256sum -c SHA256SUMS.txt`).
-2. Reboot into Lineage Recovery (`adb reboot recovery` or `adb reboot sideload`).
-3. Tap **Apply update** → **Apply from ADB**, then run:
-   ```bash
-   adb sideload lineage-24.0-20261229-UNOFFICIAL-P26.zip
+| Starting point | Files to download | Installation path |
+| --- | --- | --- |
+| Signed P26-Community `20261225`, `20261227`, `20261228` or `20261229` | ROM ZIP and its `.sha256sum` | A · Upgrade without formatting data |
+| Official LineageOS 24.0 | ROM ZIP and its `.sha256sum` | B · Clean flash |
+| Zinwa stock with an unlocked bootloader | ROM ZIP, seven `.img` files and `SHA256SUMS.txt` | C · Clean flash |
+
+### Verify your download
+
+For the ZIP and its checksum file, run the following command in your download directory. On macOS, use `shasum -a 256 -c` in place of `sha256sum -c`.
+
+```sh
+sha256sum -c lineage-24.0-20261230-UNOFFICIAL-P26.zip.sha256sum
+```
+
+For the full set, run `sha256sum -c SHA256SUMS.txt`. **Stop if any checksum fails.**
+
+- **ROM ZIP SHA-256** — `51e43867b31abec78c2827131f132bba4b3e0654958b4ca23eb0cf2bd66fa32f`
+- **P26-Community OTA certificate SHA-256** — `BA:86:07:80:7F:0B:C4:CA:EC:21:39:A8:D7:EE:F6:62:D4:0E:6F:4B:A4:C0:BC:5F:5C:0E:77:BD:33:89:9C:4F`
+
+The six images used in step C come directly from this signed OTA. The separate `super_empty.img` comes from the same build and is included for reference. Leave it unflashed during the installation below.
+
+### A. Upgrade from an earlier signed P26-Community release
+
+1. Reboot into Lineage Recovery with `adb reboot recovery`.
+2. Select **Apply update → Apply from ADB**, then run
+   ```sh
+   adb sideload lineage-24.0-20261230-UNOFFICIAL-P26.zip
    ```
-4. *(If you have GApps installed)* Tap **Advanced** → **Reboot to recovery** (switches recovery to the newly updated A/B slot), then **Apply update** → **Apply from ADB**, re-sideload your `MindTheGapps-17.0.0-arm64-*.zip` (tap **`Yes`** on the signature prompt), and wait for completion.
-5. Tap **Reboot system now**.
+3. Wait for recovery to confirm that the update succeeded. Stop on any unexpected verification error.
+4. **Using MindTheGapps 17.0?** Complete the GApps step below before booting Android. Otherwise choose **Reboot system now**.
 
-### B. First-Time Install from Official LineageOS 24.0 (Clean Flash)
-1. Back up your personal data and verify SHA-256 checksums (`sha256sum -c SHA256SUMS.txt`).
-2. Reboot into Lineage Recovery (`adb reboot recovery`).
-3. Tap **Factory reset** → **Format data / factory reset** → **Format data**.
-4. Return to main menu: **Apply update** → **Apply from ADB**, then run:
-   ```bash
-   adb sideload lineage-24.0-20261229-UNOFFICIAL-P26.zip
-   ```
-   *(On the first switch from Official LineageOS Recovery, tap **`Yes`** when prompted `Signature verification failed — Install anyway?`. If installing GApps, tap **Advanced → Reboot to recovery** first, then sideload `MindTheGapps 17.0`.)*
-5. Tap **Reboot system now**.
+### B. First install from official LineageOS 24.0
 
-### C. First-Time Install from Zinwa Stock OS (Bootloader Already Unlocked)
-1. Reboot to `fastboot` (`adb reboot bootloader`) and flash the signed boot/recovery/AVB images:
-   ```bash
+**This switch requires a one-time clean flash. Formatting erases user data, including internal storage.**
+
+1. Reboot into Lineage Recovery with `adb reboot recovery`.
+2. Choose **Factory reset → Format data / factory reset → Format data**.
+3. Return to the main menu and follow steps A.2–A.4. Official recovery may warn that it does not recognize the P26-Community signing key. Only proceed on this first switch if you have verified the exact community ZIP against its published SHA-256. Stop on any other error.
+
+### C. First install from Zinwa stock with an unlocked bootloader
+
+**This procedure erases user data, including internal storage.** Verify every file and finish your backup first.
+
+1. Reboot into fastboot with `adb reboot bootloader`. Run these commands one at a time and stop if any operation fails.
+   ```sh
    fastboot flash vbmeta vbmeta.img
    fastboot flash vbmeta_system vbmeta_system.img
    fastboot flash vbmeta_vendor vbmeta_vendor.img
@@ -75,13 +108,12 @@ Custom-built **LineageOS 24.0 (`lineage-24.0`)** ROM for the **Zinwa P26** (Medi
    fastboot flash vendor_boot vendor_boot.img
    fastboot reboot recovery
    ```
-2. In Lineage Recovery: **Factory reset** → **Format data / factory reset** → **Format data**.
-3. **Apply update** → **Apply from ADB**, then run:
-   ```bash
-   adb sideload lineage-24.0-20261229-UNOFFICIAL-P26.zip
-   ```
-   *(Optional GApps: **Advanced → Reboot to recovery**, then sideload `MindTheGapps 17.0`.)*
-4. Tap **Reboot system now**.
+2. In Lineage Recovery choose **Factory reset → Format data / factory reset → Format data**.
+3. Return to the main menu and follow steps A.2–A.4.
+
+### GApps on the updated A/B slot
+
+If you use **MindTheGapps 17.0**, keep the Android 17 ARM64 package ready. After the ROM succeeds and **before booting Android**, choose **Advanced → Reboot to recovery** to switch to the new slot. Select **Apply update → Apply from ADB** and sideload the verified `MindTheGapps-17.0.0-arm64-*.zip` using its exact filename. Wait for completion, then choose **Reboot system now**.
 
 ---
 

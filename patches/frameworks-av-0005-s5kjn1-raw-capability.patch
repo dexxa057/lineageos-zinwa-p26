@@ -1,0 +1,68 @@
+From e32f6fe9c81c9a264f4a686f19cb39ca0f62440a Mon Sep 17 00:00:00 2001
+From: P26 Experimental <builder@lineageos.local>
+Date: Wed, 30 Dec 2026 20:24:57 +0100
+Subject: [PATCH] cameraservice: Expose official
+ REQUEST_AVAILABLE_CAPABILITIES_RAW on P26 S5KJN1
+
+Advertise ANDROID_REQUEST_AVAILABLE_CAPABILITIES_RAW strictly on P26 rear
+S5KJN1 when native 4080x3060 RAW16 output is configured, keeping
+INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED and leaving front camera untouched.
+
+Change-Id: I9efc514f62dd57d61a9ad3a6bc1dcadc23403476
+---
+ .../common/hidl/HidlProviderInfo.cpp          | 28 +++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+index ee8f7224817b0316c410d444549b2232ab73e999..221c1773d5ec0697cbeaf688aee1ee3fdaeac267 100644
+--- a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
++++ b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+@@ -802,6 +802,7 @@ HidlProviderInfo::HidlDeviceInfo3::HidlDeviceInfo3(
+                 pixArrEntry.data.i32[1] == 3060);
+         if (isP26RearS5kjn1) {
+             bool hasRawOutputStream = false;
++            bool hasNative4080RawStream = false;
+             camera_metadata_entry streamConfigs = mCameraCharacteristics.find(
+                     ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS);
+             for (size_t i = 0; i + 3 < streamConfigs.count; i += 4) {
+@@ -809,6 +810,10 @@ HidlProviderInfo::HidlDeviceInfo3::HidlDeviceInfo3(
+                         streamConfigs.data.i32[i + 3] ==
+                                 ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT) {
+                     hasRawOutputStream = true;
++                    if (streamConfigs.data.i32[i + 1] == 4080 &&
++                            streamConfigs.data.i32[i + 2] == 3060) {
++                        hasNative4080RawStream = true;
++                    }
+                     break;
+                 }
+             }
+@@ -874,6 +879,29 @@ HidlProviderInfo::HidlDeviceInfo3::HidlDeviceInfo3(
+                                 ANDROID_STATISTICS_LENS_SHADING_MAP);
+                     }
+                 }
++
++                // Expose official REQUEST_AVAILABLE_CAPABILITIES_RAW on P26 Rear S5KJN1
++                // once native 4080x3060 RAW16 geometry, postRawSensitivityBoost, and 17x17 LSC
++                // are verified, while strictly preserving INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED.
++                if (hasNative4080RawStream) {
++                    camera_metadata_entry capEntry = mCameraCharacteristics.find(
++                            ANDROID_REQUEST_AVAILABLE_CAPABILITIES);
++                    std::vector<uint8_t> caps(
++                            capEntry.data.u8, capEntry.data.u8 + capEntry.count);
++                    bool hasRawCap = false;
++                    for (uint8_t c : caps) {
++                        if (c == ANDROID_REQUEST_AVAILABLE_CAPABILITIES_RAW) {
++                            hasRawCap = true;
++                            break;
++                        }
++                    }
++                    if (!hasRawCap) {
++                        caps.push_back(ANDROID_REQUEST_AVAILABLE_CAPABILITIES_RAW);
++                        mCameraCharacteristics.update(
++                                ANDROID_REQUEST_AVAILABLE_CAPABILITIES,
++                                caps.data(), caps.size());
++                    }
++                }
+             }
+         }
+     }

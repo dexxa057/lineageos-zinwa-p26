@@ -1,0 +1,82 @@
+From 09795a61560ea0fa3b8483b91ed11524d732c4ac Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 13:19:59 +0100
+Subject: [PATCH] cameraservice: Populate missing rear
+ CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE
+
+On Zinwa P26, the MediaTek vendor metadata table for the front IMX134
+sensor declares ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE = [100, 100],
+whereas S5KJN1's vendor static metadata constructor omits 0x10027 despite
+exposing a RAW16 output stream and applying all gain pre-RAW (fixed 100
+post-RAW boost in TemplateRequest::updateByCapabilities).
+
+- Populate ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE = [100, 100]
+  only when missing on a back-facing camera with RAW16 output streams.
+- Register ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE in
+  ANDROID_REQUEST_AVAILABLE_CHARACTERISTICS_KEYS via
+  addAvailableKeyIfMissing() while keeping LIMITED hardware level,
+  capabilities, and stream dimensions untouched.
+
+Change-Id: Ic700ab825ae2e9023b47c1905c717fc07e2340b2
+---
+ .../common/hidl/HidlProviderInfo.cpp          | 44 +++++++++++++++++++
+ 1 file changed, 44 insertions(+)
+
+diff --git a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+index e4d4c50..8b0417e 100644
+--- a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
++++ b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+@@ -784,6 +784,50 @@ HidlProviderInfo::HidlDeviceInfo3::HidlDeviceInfo3(
+                     ANDROID_SENSOR_INFO_MAX_FRAME_DURATION, &k16SecNs, 1);
+         }
+     }
++
++    // Populate fixed [100, 100] ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE
++    // when omitted by the vendor HAL on a back-facing camera advertising RAW16
++    // output streams (e.g. P26 S5KJN1, where all sensitivity gain is pre-RAW).
++    {
++        camera_metadata_entry facingEntry = mCameraCharacteristics.find(ANDROID_LENS_FACING);
++        camera_metadata_entry boostRangeEntry = mCameraCharacteristics.find(
++                ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
++        if (facingEntry.count == 1 &&
++                facingEntry.data.u8[0] == ANDROID_LENS_FACING_BACK &&
++                boostRangeEntry.count == 0) {
++            bool hasRawOutputStream = false;
++            camera_metadata_entry streamConfigs = mCameraCharacteristics.find(
++                    ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS);
++            for (size_t i = 0; i + 3 < streamConfigs.count; i += 4) {
++                if (streamConfigs.data.i32[i] == HAL_PIXEL_FORMAT_RAW16 &&
++                        streamConfigs.data.i32[i + 3] ==
++                                ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT) {
++                    hasRawOutputStream = true;
++                    break;
++                }
++            }
++            if (hasRawOutputStream) {
++                const int32_t kFixedPostRawBoostRange[2] = { 100, 100 };
++                status_t boostRes = mCameraCharacteristics.update(
++                        ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE,
++                        kFixedPostRawBoostRange, 2);
++                if (boostRes == OK) {
++                    status_t keyRes = addAvailableKeyIfMissing(
++                            mCameraCharacteristics,
++                            ANDROID_REQUEST_AVAILABLE_CHARACTERISTICS_KEYS,
++                            ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
++                    if (keyRes != OK) {
++                        ALOGE("%s: Unable to register CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE "
++                                "in availableCharacteristicsKeys: %s (%d)",
++                                __FUNCTION__, strerror(-keyRes), keyRes);
++                    }
++                } else {
++                    ALOGE("%s: Unable to add CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE: %s (%d)",
++                            __FUNCTION__, strerror(-boostRes), boostRes);
++                }
++            }
++        }
++    }
+     res = addReadoutTimestampTag(/*readoutTimestampSupported*/false);
+     if (OK != res) {
+         ALOGE("%s: Unable to add sensorReadoutTimestamp tag: %s (%d)",
+-- 
+2.47.3
+

@@ -1,0 +1,119 @@
+From 7e4d99526e6b191a8877bb218e79a9a41d350310 Mon Sep 17 00:00:00 2001
+From: P26 Community <p26-community@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 16:43:37 +0100
+Subject: [PATCH] cameraservice: Scope P26 S5KJN1 RAW metadata and expose
+ LensShadingMapMode ON
+
+---
+ .../common/hidl/HidlProviderInfo.cpp          | 87 ++++++++++++++-----
+ 1 file changed, 64 insertions(+), 23 deletions(-)
+
+diff --git a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+index 8b0417e9f240002e90ef71393ac1aa3945aa33f1..8b041ad7965e43a5c380768844dfc62ddff1a49f 100644
+--- a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
++++ b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+@@ -785,16 +785,22 @@ HidlProviderInfo::HidlDeviceInfo3::HidlDeviceInfo3(
+         }
+     }
+ 
+-    // Populate fixed [100, 100] ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE
+-    // when omitted by the vendor HAL on a back-facing camera advertising RAW16
+-    // output streams (e.g. P26 S5KJN1, where all sensitivity gain is pre-RAW).
++    // Populate missing RAW static metadata omitted by S5KJN1's vendor metastore
++    // when updateRawCapability() exits early without REQUEST_AVAILABLE_CAPABILITIES_RAW:
++    //  1) Fixed [100, 100] ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE (all gain pre-RAW)
++    //  2) ANDROID_STATISTICS_INFO_AVAILABLE_LENS_SHADING_MAP_MODES = [OFF, ON] when a valid
++    //     shadingMapSize (17x17) is present, allowing Camera2 / DngCreator / GCam to request
++    //     the hardware 17x17x4 LensShadingMap while preserving LIMITED hardware level.
+     {
+         camera_metadata_entry facingEntry = mCameraCharacteristics.find(ANDROID_LENS_FACING);
+-        camera_metadata_entry boostRangeEntry = mCameraCharacteristics.find(
+-                ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
+-        if (facingEntry.count == 1 &&
++        camera_metadata_entry pixArrEntry = mCameraCharacteristics.find(
++                ANDROID_SENSOR_INFO_PIXEL_ARRAY_SIZE);
++        const bool isP26RearS5kjn1 = (facingEntry.count == 1 &&
+                 facingEntry.data.u8[0] == ANDROID_LENS_FACING_BACK &&
+-                boostRangeEntry.count == 0) {
++                pixArrEntry.count == 2 &&
++                pixArrEntry.data.i32[0] == 4080 &&
++                pixArrEntry.data.i32[1] == 3060);
++        if (isP26RearS5kjn1) {
+             bool hasRawOutputStream = false;
+             camera_metadata_entry streamConfigs = mCameraCharacteristics.find(
+                     ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS);
+@@ -807,23 +813,58 @@ HidlProviderInfo::HidlDeviceInfo3::HidlDeviceInfo3(
+                 }
+             }
+             if (hasRawOutputStream) {
+-                const int32_t kFixedPostRawBoostRange[2] = { 100, 100 };
+-                status_t boostRes = mCameraCharacteristics.update(
+-                        ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE,
+-                        kFixedPostRawBoostRange, 2);
+-                if (boostRes == OK) {
+-                    status_t keyRes = addAvailableKeyIfMissing(
+-                            mCameraCharacteristics,
+-                            ANDROID_REQUEST_AVAILABLE_CHARACTERISTICS_KEYS,
+-                            ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
+-                    if (keyRes != OK) {
+-                        ALOGE("%s: Unable to register CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE "
+-                                "in availableCharacteristicsKeys: %s (%d)",
+-                                __FUNCTION__, strerror(-keyRes), keyRes);
++                camera_metadata_entry boostRangeEntry = mCameraCharacteristics.find(
++                        ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
++                if (boostRangeEntry.count == 0) {
++                    const int32_t kFixedPostRawBoostRange[2] = { 100, 100 };
++                    status_t boostRes = mCameraCharacteristics.update(
++                            ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE,
++                            kFixedPostRawBoostRange, 2);
++                    if (boostRes == OK) {
++                        addAvailableKeyIfMissing(
++                                mCameraCharacteristics,
++                                ANDROID_REQUEST_AVAILABLE_CHARACTERISTICS_KEYS,
++                                ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
++                    }
++                }
++
++                camera_metadata_entry lscSizeEntry = mCameraCharacteristics.find(
++                        ANDROID_LENS_INFO_SHADING_MAP_SIZE);
++                camera_metadata_entry lscModesEntry = mCameraCharacteristics.find(
++                        ANDROID_STATISTICS_INFO_AVAILABLE_LENS_SHADING_MAP_MODES);
++                if (lscSizeEntry.count == 2 &&
++                        lscSizeEntry.data.i32[0] > 1 &&
++                        lscSizeEntry.data.i32[1] > 1 &&
++                        lscModesEntry.count <= 1) {
++                    const uint8_t kLscMapModes[2] = {
++                        ANDROID_STATISTICS_LENS_SHADING_MAP_MODE_OFF,
++                        ANDROID_STATISTICS_LENS_SHADING_MAP_MODE_ON
++                    };
++                    status_t lscRes = mCameraCharacteristics.update(
++                            ANDROID_STATISTICS_INFO_AVAILABLE_LENS_SHADING_MAP_MODES,
++                            kLscMapModes, 2);
++                    if (lscRes == OK) {
++                        addAvailableKeyIfMissing(
++                                mCameraCharacteristics,
++                                ANDROID_REQUEST_AVAILABLE_CHARACTERISTICS_KEYS,
++                                ANDROID_STATISTICS_INFO_AVAILABLE_LENS_SHADING_MAP_MODES);
++                        addAvailableKeyIfMissing(
++                                mCameraCharacteristics,
++                                ANDROID_REQUEST_AVAILABLE_CHARACTERISTICS_KEYS,
++                                ANDROID_LENS_INFO_SHADING_MAP_SIZE);
++                        addAvailableKeyIfMissing(
++                                mCameraCharacteristics,
++                                ANDROID_REQUEST_AVAILABLE_REQUEST_KEYS,
++                                ANDROID_STATISTICS_LENS_SHADING_MAP_MODE);
++                        addAvailableKeyIfMissing(
++                                mCameraCharacteristics,
++                                ANDROID_REQUEST_AVAILABLE_RESULT_KEYS,
++                                ANDROID_STATISTICS_LENS_SHADING_MAP_MODE);
++                        addAvailableKeyIfMissing(
++                                mCameraCharacteristics,
++                                ANDROID_REQUEST_AVAILABLE_RESULT_KEYS,
++                                ANDROID_STATISTICS_LENS_SHADING_MAP);
+                     }
+-                } else {
+-                    ALOGE("%s: Unable to add CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE: %s (%d)",
+-                            __FUNCTION__, strerror(-boostRes), boostRes);
+                 }
+             }
+         }
